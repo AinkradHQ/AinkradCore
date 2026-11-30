@@ -1109,6 +1109,13 @@
               "null"
             ]
           },
+          "owner_module": {
+            "description": "The module that drives it (`brain` for a distillation), absent for a session a person or an\nagent started. A client keeps these out of its own lists: the person never started them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "place_reason": {
             "description": "Why the Core placed it where it runs (E15): `core`, `overflow` (the Core was full) or\n`pinned` (a runner-bound login); absent for a session placed before E15.",
             "type": [
@@ -10654,7 +10661,7 @@
       "name": ""
     },
     "title": "Ainkrad Core",
-    "version": "1.112.0"
+    "version": "1.113.0"
   },
   "openapi": "3.1.0",
   "paths": {
