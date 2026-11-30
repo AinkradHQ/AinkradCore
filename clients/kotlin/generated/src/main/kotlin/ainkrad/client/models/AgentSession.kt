@@ -54,6 +54,7 @@ import kotlinx.serialization.Contextual
  * @param live A live conversation (`createAgentSession`'s `live`): the state is `waiting` between answers.
  * @param model 
  * @param outcome Once over: `{\"kind\": \"succeeded\" | \"failed\" | \"cancelled\" | \"token_cap\" | \"stalled\" | \"lost\", \"reason\": …}`.
+ * @param ownerModule The module that drives it (`brain` for a distillation), absent for a session a person or an agent started. A client keeps these out of its own lists: the person never started them.
  * @param placeReason Why the Core placed it where it runs (E15): `core`, `overflow` (the Core was full) or `pinned` (a runner-bound login); absent for a session placed before E15.
  * @param placedOn The name of the machine it runs on (`runner` is its id), for \"Ran on X\".
  * @param plan Plan mode: the harness reads and plans, edits nothing (Claude Code's `plan`).
@@ -184,6 +185,10 @@ data class AgentSession (
     /* Once over: `{\"kind\": \"succeeded\" | \"failed\" | \"cancelled\" | \"token_cap\" | \"stalled\" | \"lost\", \"reason\": …}`. */
     @Contextual @SerialName(value = "outcome")
     val outcome: kotlin.Any? = null,
+
+    /* The module that drives it (`brain` for a distillation), absent for a session a person or an agent started. A client keeps these out of its own lists: the person never started them. */
+    @SerialName(value = "owner_module")
+    val ownerModule: kotlin.String? = null,
 
     /* Why the Core placed it where it runs (E15): `core`, `overflow` (the Core was full) or `pinned` (a runner-bound login); absent for a session placed before E15. */
     @SerialName(value = "place_reason")

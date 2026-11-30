@@ -429,7 +429,10 @@
 ///    `project.created` event, and linked by the Brain instead of a room of its own. `POST /projects/from-github`
 ///    takes 1-50 repos (was 10), read from GitHub eight at a time, and is all or nothing (the kind is set in the
 ///    same step). An older Core ignores the body, the fields and the 50, and 404s the routes.
-pub const API_MINOR: u32 = 112;
+/// 113: which module drives a session (2026-11-30). `owner_module` on `AgentSession` (`brain` for a Brain
+///    distillation; absent otherwise), so a client keeps the Core's own sessions out of a person's lists. An older
+///    Core sends no field.
+pub const API_MINOR: u32 = 113;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
