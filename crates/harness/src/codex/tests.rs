@@ -582,3 +582,25 @@ fn rate_limits_become_the_plan_windows() {
         "params": {"rateLimits": {"primary": null, "secondary": null}}});
     assert!(Decoder::default().decode(&none).is_empty());
 }
+
+/// Each agent message's text deltas add up to its whole `AssistantText`, which follows them.
+#[test]
+fn text_deltas_add_up_to_the_whole_message_that_follows() {
+    for fixture in [APPROVE_INTERRUPT, RESUME] {
+        let events = replay(fixture, &mut Decoder::default());
+        let mut so_far = String::new();
+        let mut whole = 0;
+        for e in &events {
+            match e {
+                HarnessEvent::TextDelta { text } => so_far.push_str(text),
+                HarnessEvent::AssistantText { text } => {
+                    assert_eq!(std::mem::take(&mut so_far), *text);
+                    whole += 1;
+                }
+                _ => {}
+            }
+        }
+        // The interrupted turn's message was cut before it completed: deltas and no whole.
+        assert!(whole > 0, "{so_far:?}");
+    }
+}

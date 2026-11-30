@@ -432,7 +432,12 @@
 /// 113: which module drives a session (2026-11-30). `owner_module` on `AgentSession` (`brain` for a Brain
 ///    distillation; absent otherwise), so a client keeps the Core's own sessions out of a person's lists. An older
 ///    Core sends no field.
-pub const API_MINOR: u32 = 113;
+/// 114: live answer text (2026-11-30). `agent.partial` on the event
+///    WebSocket only, with `live: true` on `Event`: `{session, seq, rev, text, thinking, cut}`, the text so
+///    far of the block a session's harness is writing, never stored or replayed; the block's
+///    `assistant_text`/`thinking` entry at `seq` or later replaces it. `x-event-kinds` lists it. An older
+///    Core sends none; an older client skips the kind.
+pub const API_MINOR: u32 = 114;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

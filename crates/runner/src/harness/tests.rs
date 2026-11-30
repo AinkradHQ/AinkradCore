@@ -42,6 +42,7 @@ fn chunks(rx: &mut mpsc::Receiver<Report>) -> Vec<Value> {
             | Report::Approval { .. }
             | Report::Fallback { .. }
             | Report::Dropped { .. }
+            | Report::Partial { .. }
             | Report::Progress { .. } => None,
         })
         .collect()

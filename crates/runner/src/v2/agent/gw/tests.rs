@@ -249,6 +249,7 @@ async fn a_stop_during_lease_redemption_never_starts_the_harness() {
             after: 0,
             wait_ms: None,
             gw_after: 0,
+            partial_after: None,
         })
         .await
         .unwrap();
@@ -355,6 +356,7 @@ async fn reports_have_their_own_numbering_and_acknowledgement_and_a_harness_line
         outcome: None,
         plan_limit: None,
         folder: None,
+        partial: None,
     };
     for _ in 0..50 {
         if forged(&ev) {
@@ -366,6 +368,7 @@ async fn reports_have_their_own_numbering_and_acknowledgement_and_a_harness_line
                 after: 0,
                 wait_ms: Some(200),
                 gw_after: 0,
+                partial_after: None,
             })
             .await
             .unwrap();
@@ -376,6 +379,7 @@ async fn reports_have_their_own_numbering_and_acknowledgement_and_a_harness_line
         after: ev.last_seq,
         wait_ms: Some(300),
         gw_after,
+        partial_after: None,
     };
     // Reports the gateway made are numbered from 1 by the driver, whatever they carry.
     for m in ["a", "b"] {
@@ -516,6 +520,7 @@ async fn the_acknowledgement_is_saved_before_the_report_file_is_touched() {
         after: 0,
         wait_ms: None,
         gw_after: n as u64,
+        partial_after: None,
     })
     .await
     .unwrap();
@@ -573,6 +578,7 @@ async fn an_ended_session_reads_as_running_until_its_gateway_has_handed_over_its
         after: 0,
         wait_ms: Some(50),
         gw_after: 0,
+        partial_after: None,
     };
     let ev = r.d.read(&read).await.unwrap();
     assert_eq!(ev.state, AgentState::Running, "its reports are not all in");

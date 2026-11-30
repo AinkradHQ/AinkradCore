@@ -111,6 +111,7 @@ mod neg_walk;
 mod pairing;
 mod pairing_abuse;
 mod pairing_invite;
+mod partial;
 mod passkeys;
 mod placement;
 mod pools;

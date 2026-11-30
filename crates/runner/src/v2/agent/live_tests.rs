@@ -76,6 +76,7 @@ async fn until(d: &AgentDriver, what: &str, done: impl Fn(&AgentEvents) -> bool)
             after: 0,
             wait_ms: Some(100),
             gw_after: 0,
+            partial_after: None,
         };
         let ev = d.read(&read).await.unwrap();
         if done(&ev) {

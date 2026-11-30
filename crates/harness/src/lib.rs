@@ -141,6 +141,18 @@ pub enum HarnessEvent {
     AssistantText {
         text: String,
     },
+    /// More of the assistant text block being written (Claude's `text_delta` with
+    /// `--include-partial-messages`, Codex's `item/agentMessage/delta`, OpenCode's text
+    /// `message.part.delta`): only the new piece. Never a transcript entry: the block's whole
+    /// `AssistantText` follows and replaces it.
+    TextDelta {
+        text: String,
+    },
+    /// More of the reasoning block being written (Claude's `thinking_delta`), as `TextDelta`;
+    /// its `Thinking` follows.
+    ThinkingDelta {
+        text: String,
+    },
     ToolUse {
         id: String,
         name: String,

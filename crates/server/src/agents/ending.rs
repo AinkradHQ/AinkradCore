@@ -52,6 +52,7 @@ pub(super) async fn acknowledge(app: &App, s: &Session, held: u64) -> Result<(),
         session: s.id.clone(),
         after: held,
         wait_ms: None,
+        partial_after: None,
     });
     if let Ok(ev) = ask(app, &s.runner, ack, app.agents.config.answer, None).await {
         store::apply(&app.pool, &s.id, &ev, &app.clock.now()).await?;

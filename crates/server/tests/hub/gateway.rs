@@ -182,6 +182,7 @@ pub(super) fn events(session: &str, state: AgentState, gateway: Vec<GatewayRepor
         gateway,
         plan_limit: None,
         folder: None,
+        partial: None,
     }
 }
 

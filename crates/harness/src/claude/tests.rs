@@ -663,3 +663,50 @@ fn effort_reaches_the_cli_for_known_levels_only() {
     assert!(!with("turbo").contains(&"--effort".to_owned()));
     assert!(!args(&Spec::default(), None).contains(&"--effort".to_owned()));
 }
+
+/// `--include-partial-messages` (`stream_event` lines, in the shape `claude` 2.1.318 writes them):
+/// the text and thinking deltas of the main agent, then the whole blocks as before.
+const PARTIAL: &str = include_str!("../../tests/fixtures/claude/partial.ndjson");
+
+#[test]
+fn streams_text_and_thinking_deltas_before_their_whole_blocks() {
+    assert!(args(&Spec::default(), None).contains(&"--include-partial-messages".to_owned()));
+    let (events, _) = replay(PARTIAL, None);
+    let shown: Vec<_> = events
+        .iter()
+        .filter(|e| {
+            !matches!(
+                e,
+                HarnessEvent::UsageSoFar(_)
+                    | HarnessEvent::Usage(_)
+                    | HarnessEvent::SessionStarted { .. }
+            )
+        })
+        .cloned()
+        .collect();
+    let t = |s: &str| s.to_owned();
+    assert_eq!(
+        shown,
+        [
+            HarnessEvent::ThinkingDelta {
+                text: t("The user wants ")
+            },
+            HarnessEvent::ThinkingDelta {
+                text: t("a greeting.")
+            },
+            HarnessEvent::Thinking {
+                text: t("The user wants a greeting.")
+            },
+            HarnessEvent::TextDelta { text: t("Hel") },
+            HarnessEvent::TextDelta { text: t("lo, ") },
+            // The empty delta, the signature and the sub-agent's delta are nothing.
+            HarnessEvent::TextDelta { text: t("world.") },
+            HarnessEvent::AssistantText {
+                text: t("Hello, world.")
+            },
+            HarnessEvent::TurnEnded {
+                outcome: TurnOutcome::Success
+            },
+        ]
+    );
+}

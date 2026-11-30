@@ -258,6 +258,7 @@ async fn drain_from(
             session: session.to_owned(),
             after,
             wait_ms: Some(2000),
+            partial_after: None,
         };
         let ev = d.read(&read).await.unwrap();
         all.extend(ev.entries.clone());
@@ -306,6 +307,7 @@ async fn two_sessions_run_at_once_and_capacity_and_slots_hold() {
             session: s.to_owned(),
             after: 0,
             wait_ms: Some(2000),
+            partial_after: None,
         };
         let mut seen = Vec::new();
         while !seen
@@ -421,6 +423,7 @@ async fn a_started_session_reports_its_folder_and_a_new_driver_still_knows_it() 
         session: "as_f".into(),
         after: 0,
         wait_ms: None,
+        partial_after: None,
     };
     let ev = again.read(&read).await.unwrap();
     assert_eq!(ev.folder.as_deref(), Some("/work/session-as_f"));
@@ -447,6 +450,7 @@ async fn a_read_acknowledges_what_the_core_holds_and_a_gap_is_explicit() {
             session: "as_a".into(),
             after: 0,
             wait_ms: None,
+            partial_after: None,
         })
         .await
         .unwrap();
@@ -467,6 +471,7 @@ async fn a_read_acknowledges_what_the_core_holds_and_a_gap_is_explicit() {
             session: "as_a".into(),
             after: ev.last_seq,
             wait_ms: None,
+            partial_after: None,
         })
         .await
         .unwrap();
@@ -491,6 +496,7 @@ async fn an_approval_and_a_message_round_trip() {
                 session: "as_a".into(),
                 after,
                 wait_ms: Some(2000),
+                partial_after: None,
             })
             .await
             .unwrap()
@@ -558,6 +564,7 @@ async fn a_sub_agent_and_an_approval_carry_their_own_times() {
             session: "as_a".into(),
             after,
             wait_ms: Some(2000),
+            partial_after: None,
         };
         entries.extend(d.read(&read).await.unwrap().entries);
     }
@@ -634,6 +641,7 @@ async fn a_new_driver_reloads_a_running_session_as_interrupted_and_resumes_it() 
                     session: "as_a".into(),
                     after,
                     wait_ms: Some(2000),
+                    partial_after: None,
                 })
                 .await
                 .unwrap()
@@ -648,6 +656,7 @@ async fn a_new_driver_reloads_a_running_session_as_interrupted_and_resumes_it() 
             session: "as_a".into(),
             after: held,
             wait_ms: None,
+            partial_after: None,
         })
         .await
         .unwrap();
@@ -660,6 +669,7 @@ async fn a_new_driver_reloads_a_running_session_as_interrupted_and_resumes_it() 
             session: "as_a".into(),
             after: held,
             wait_ms: None,
+            partial_after: None,
         })
         .await
         .unwrap();
@@ -719,6 +729,7 @@ async fn an_ended_session_is_woken_by_a_newer_resume_and_never_twice() {
         session: "as_w".into(),
         after: held,
         wait_ms: None,
+        partial_after: None,
     })
     .await
     .unwrap();
@@ -785,6 +796,7 @@ async fn a_secret_reaches_only_its_session_and_never_its_transcript() {
                 session: "as_a".into(),
                 after,
                 wait_ms: Some(2000),
+                partial_after: None,
             })
             .await
             .unwrap()
@@ -1499,6 +1511,7 @@ async fn a_gateway_grant_gives_the_harness_a_socket_not_a_key_and_a_stop_closes_
                 session: "as_gw".into(),
                 after,
                 wait_ms: Some(2000),
+                partial_after: None,
             })
             .await
             .unwrap()

@@ -197,6 +197,17 @@
           ],
           "description": "Once `ended`."
         },
+        "partial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentPartial"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The block being written now, while one is (`AgentPartial`); gone once its entry is kept."
+        },
         "plan_limit": {
           "anyOf": [
             {
@@ -335,6 +346,40 @@
       ],
       "type": "object"
     },
+    "AgentPartial": {
+      "description": "The answer block a session's harness is writing now (Claude's `text_delta`/`thinking_delta`,\nCodex's and OpenCode's text deltas): live only, never a transcript entry. `text` is the whole\nblock so far, not a piece: each partial replaces the one before. It is redacted, and cut after\nits last whitespace, so a secret still being written never shows in part.",
+      "properties": {
+        "cut": {
+          "description": "`text` stopped at `MAX_PARTIAL_BYTES`.",
+          "type": "boolean"
+        },
+        "rev": {
+          "description": "Changes at each piece the harness adds (any change, not only growth: a runner restart\nstarts it again).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seq": {
+          "description": "The `seq` the transcript was at when the block began, plus one: its whole entry\n(`assistant_text`, or `thinking`) has this `seq` or a later one.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "thinking": {
+          "description": "A reasoning block (`thinking`), not answer text.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rev",
+        "seq",
+        "text"
+      ],
+      "type": "object"
+    },
     "AgentRead": {
       "description": "Core to runner: the transcript after `after`.",
       "properties": {
@@ -349,6 +394,15 @@
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
+        },
+        "partial_after": {
+          "description": "The `AgentPartial::rev` the Core was last shown (0 for none), sent only while a client\nlistens for `agent.partial`: a partial whose `rev` differs ends the wait too, at most every\n`PARTIAL_EVERY`. Absent, a partial never ends the wait (it still rides along).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "session": {
           "type": "string"

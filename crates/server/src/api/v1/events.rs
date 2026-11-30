@@ -29,6 +29,7 @@
 //! Paperclip's UI polled and its socket only invalidated caches, with no replay; here the
 //! app polls nothing and misses nothing across a disconnect.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::Json;
@@ -38,10 +39,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use serde_json::Value;
+use tokio::sync::broadcast;
 use utoipa::ToSchema;
 
 use super::types::{Page, Timestamp, ts};
 use super::{ApiError, ApiResult, Paging, trace};
+use crate::agents::partial::{Partials, Published, Viewer};
 use crate::api::App;
 use crate::store::events::view::{self, View};
 use crate::store::events::{MAX_EVENTS, StoredEvent};
@@ -81,10 +84,22 @@ pub struct Event {
     /// code: `rate_limited`, `quota`, `upstream_errors`, `auth_suspected`, `auth_failed`, `recovered`,
     /// `auth_cleared`). It is visible to `admin` devices only (`x-event-scopes`), never to a `read` device;
     /// the push for it goes to the owning user's admin devices only. No payload holds a key, a token or an
-    /// upstream's own words.
+    /// upstream's own words. `agent.partial` (WebSocket only, `live: true`) is
+    /// `{session, seq, rev, text, thinking, cut}`: the whole text so far of the answer block a
+    /// session's harness is writing (`thinking`: its reasoning), redacted and cut after its last
+    /// whitespace, at most ten a second a session; each replaces the one before. The block's entry
+    /// in the transcript (`assistant_text`, or `thinking`, at `seq` or later) replaces it: a client
+    /// drops the partial once it holds such an entry, a newer partial (another `seq`) replaces it,
+    /// and it goes when the session stops running. `cut`: the block passed 32 KiB and the partial
+    /// stopped growing.
     pub kind: String,
     #[schema(value_type = Object)]
     pub payload: Value,
+    /// A live event (`agent.partial`): sent on the WebSocket as it happens, never stored, never
+    /// replayed. Its `seq` repeats the last stored event's sent, so a client's resume point does not
+    /// move. Absent on every stored event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<bool>,
 }
 
 impl From<StoredEvent> for Event {
@@ -94,6 +109,7 @@ impl From<StoredEvent> for Event {
             at: ts(&e.at),
             kind: e.kind,
             payload: e.payload.0,
+            live: None,
         }
     }
 }
@@ -280,10 +296,26 @@ pub async fn ws(
             () = rescoped => End::Rescoped,
         }
     };
+    // An `agent` device hears the answers being written (`agent.partial`) of the sessions it may
+    // read; subscribed before the upgrade, like the rest.
+    let partials = match scopes.iter().any(|s| s == "agent") {
+        false => None,
+        true => match crate::store::chains::user_of(&app.pool, &device_id).await {
+            Ok(user) => Some((
+                app.agents.partials.subscribe(),
+                Viewer {
+                    user,
+                    device: device_id.clone(),
+                    admin: scopes.iter().any(|s| s == "admin"),
+                },
+            )),
+            Err(e) => return ApiError::from(e).into_response(),
+        },
+    };
     // A browser offers `ainkrad.v1` with its ticket (`ticket`) and drops a socket that does not
     // answer one it offered.
     ws.protocols([super::ticket::PROTOCOL])
-        .on_upgrade(move |socket| stream(app, socket, v, after, device_id, changed))
+        .on_upgrade(move |socket| stream(app, socket, v, after, device_id, changed, partials))
 }
 
 /// A device check that could not be read: neither refused nor allowed.
@@ -321,6 +353,7 @@ async fn stream(
     mut after: i64,
     device: String,
     changed: impl std::future::Future<Output = End>,
+    mut partials: Option<(broadcast::Receiver<Arc<Published>>, Viewer)>,
 ) {
     tokio::pin!(changed);
     let cfg = app.stream;
@@ -419,6 +452,22 @@ async fn stream(
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break End::Gone,
                 Some(Ok(_)) => heard = Instant::now(),
             },
+            Some(p) = next_partial(&mut partials) => {
+                let event = Event {
+                    seq: after,
+                    at: ts(&app.clock.now()),
+                    kind: "agent.partial".to_owned(),
+                    payload: p.payload(),
+                    live: Some(true),
+                };
+                let text = serde_json::to_string(&event).unwrap_or_default();
+                let sent = socket.send(Message::Text(text.into()));
+                match tokio::time::timeout(cfg.send_timeout, sent).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(_)) => break End::Gone,
+                    Err(_) => break End::Slow,
+                }
+            }
         }
     };
     let hint = format!("resume from the last seq read, at most {after}");
@@ -452,6 +501,23 @@ async fn stream(
         }
     };
     let _ = tokio::time::timeout(Duration::from_secs(2), closing).await;
+}
+
+/// The next partial this socket's caller may see; pending for ever without a subscription. One
+/// the socket fell behind on is skipped: partials are live only, the next replaces it.
+async fn next_partial(
+    partials: &mut Option<(broadcast::Receiver<Arc<Published>>, Viewer)>,
+) -> Option<Arc<Published>> {
+    let Some((rx, viewer)) = partials else {
+        return std::future::pending().await;
+    };
+    loop {
+        match rx.recv().await {
+            Ok(p) if Partials::sees(&p, viewer) => return Some(p),
+            Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+            Err(broadcast::error::RecvError::Closed) => return std::future::pending().await,
+        }
+    }
 }
 
 /// `view::resume` on its own read.

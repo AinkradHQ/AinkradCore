@@ -36,6 +36,7 @@ mod launch;
 pub mod lend;
 pub(crate) mod live;
 pub mod login;
+pub mod partial;
 pub mod plan_check;
 pub mod rules;
 pub mod subscription;
@@ -102,6 +103,8 @@ pub struct Agents {
     /// lease id. In memory only: never stored, never logged, gone at the first redemption, at
     /// expiry or with the process.
     ephemeral: Mutex<HashMap<[u8; 32], Ephemeral>>,
+    /// The answers being written, to the event sockets (`agent.partial`, `partial`).
+    pub partials: partial::Partials,
 }
 
 /// What one start of a session was leased, kept until the runner confirms it: a resent start (its
@@ -892,6 +895,8 @@ async fn run(app: &App, id: &str) {
     let cfg = app.agents.config.clone();
     let mut away: Option<tokio::time::Instant> = None;
     let mut killed: Option<tokio::time::Instant> = None;
+    // The partial rev the last read showed (`partial`).
+    let mut seen = 0;
     loop {
         let s = match store::get(&app.pool, id).await {
             Ok(Some(s)) if s.live() => s,
@@ -939,7 +944,7 @@ async fn run(app: &App, id: &str) {
             "interrupted" => launch(app, &s, true).await.map(drop),
             _ => match live::before_read(app, &s).await {
                 Ok(true) => continue,
-                Ok(false) => read(app, &s, &cfg).await,
+                Ok(false) => read(app, &s, &cfg, &mut seen).await,
                 Err(e) => Err(e),
             },
         };
@@ -982,7 +987,7 @@ async fn run(app: &App, id: &str) {
 
 /// One long poll: stores what came; an `interrupted` or `ended` runner state, once every entry
 /// is stored, moves the session.
-async fn read(app: &App, s: &Session, cfg: &AgentsConfig) -> Result<(), Refusal> {
+async fn read(app: &App, s: &Session, cfg: &AgentsConfig, seen: &mut u64) -> Result<(), Refusal> {
     let after = u64::try_from(s.last_seq).unwrap_or(0);
     let wait = u64::try_from(cfg.read_wait.as_millis()).unwrap_or(u64::MAX);
     // The reports the ledger holds, as of the transaction that last committed: what the Core
@@ -992,6 +997,7 @@ async fn read(app: &App, s: &Session, cfg: &AgentsConfig) -> Result<(), Refusal>
         session: s.id.clone(),
         after,
         wait_ms: Some(wait),
+        partial_after: partial::after(app, *seen),
     });
     let ev = match ask(app, &s.runner, req, cfg.read_wait + cfg.answer, None).await {
         Ok(ev) => ev,
@@ -1005,6 +1011,10 @@ async fn read(app: &App, s: &Session, cfg: &AgentsConfig) -> Result<(), Refusal>
         }
         Err(e) => return Err(e.into()),
     };
+    // A read a new partial ended stores nothing: the next one brings what it held back.
+    if partial::after_read(app, s, &ev, after, seen).await {
+        return Ok(());
+    }
     // A request a project's "always" rule covers is decided here and never raised to a person.
     let fresh: Vec<_> = ev
         .entries
@@ -1107,6 +1117,7 @@ impl Agents {
             leases: Mutex::default(),
             confirming: Mutex::default(),
             ephemeral: Mutex::default(),
+            partials: partial::Partials::default(),
         })
     }
 

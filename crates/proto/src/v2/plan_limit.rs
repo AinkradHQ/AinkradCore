@@ -56,6 +56,7 @@ mod tests {
             gateway: vec![],
             plan_limit,
             folder: None,
+            partial: None,
         }
     }
 

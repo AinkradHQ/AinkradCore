@@ -51,6 +51,7 @@ async fn say(fx: &Fx, s: &store::Session, after: u64, bodies: &[Value]) -> u64 {
         outcome: None,
         plan_limit: None,
         folder: None,
+        partial: None,
     };
     store::apply(&fx.app.pool, &s.id, &ev, NOW).await.unwrap()
 }

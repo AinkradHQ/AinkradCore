@@ -87,6 +87,8 @@ pub fn args(spec: &Spec, resume: Option<&str>) -> Vec<String> {
         "--output-format",
         "stream-json",
         "--verbose",
+        // `stream_event` lines: the answer's text while it is written (`TextDelta`).
+        "--include-partial-messages",
         "--permission-prompt-tool",
         "stdio",
         "--permission-mode",
@@ -214,6 +216,30 @@ fn rate_limit(info: &Value) -> Option<HarnessEvent> {
     })
 }
 
+/// A `stream_event`'s text or thinking delta of the main agent's message (a sub-agent's is
+/// skipped: its whole messages are what the transcript shows of it). Every other stream event
+/// (`message_start`, `content_block_start`/`stop`, `signature_delta`, `input_json_delta`, …)
+/// is nothing: the whole `assistant` message follows each block.
+fn delta(m: &Value) -> Option<HarnessEvent> {
+    if !m["parent_tool_use_id"].is_null() || m["event"]["type"] != "content_block_delta" {
+        return None;
+    }
+    let d = &m["event"]["delta"];
+    let (text, thinking) = match d["type"].as_str()? {
+        "text_delta" => (d["text"].as_str()?, false),
+        "thinking_delta" => (d["thinking"].as_str()?, true),
+        _ => return None,
+    };
+    if text.is_empty() {
+        return None;
+    }
+    let text = text.to_owned();
+    Some(match thinking {
+        false => HarnessEvent::TextDelta { text },
+        true => HarnessEvent::ThinkingDelta { text },
+    })
+}
+
 /// One `tool_result` block. Its content is a string or text blocks; a failed Bash call's reads
 /// `Error: Exit code N…`, the only place Claude gives the exit code.
 fn tool_result(b: &Value) -> HarnessEvent {
@@ -303,6 +329,7 @@ impl Decoder {
                 }
                 results
             }
+            "stream_event" => delta(m).into_iter().collect(),
             "control_request" => self.control_request(m),
             "rate_limit_event" => rate_limit(&m["rate_limit_info"]).into_iter().collect(),
             "result" => self.result(m),

@@ -51,6 +51,7 @@ pub const PLATFORM_EVENT_KINDS: &[&str] = &[
     "agent.created",
     "agent.ended",
     "agent.message",
+    "agent.partial",
     "agent.state",
     "agent.transcript",
     "notify.delivery",

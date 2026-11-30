@@ -75,6 +75,7 @@ impl Host for Fake {
                 harness_session: None,
                 usage: Some(tokens(100, 50)),
                 outcome: None,
+                partial: None,
             };
             sessions::apply(&app.pool, &s.id, &ev, &app.clock.now())
                 .await
@@ -216,6 +217,7 @@ impl W {
             harness_session: None,
             usage: Some(usage),
             outcome: outcome.clone(),
+            partial: None,
         };
         sessions::apply(&self.app().pool, &sid, &ev, &self.now())
             .await
