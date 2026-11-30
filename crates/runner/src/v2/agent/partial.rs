@@ -84,14 +84,16 @@ impl Partial {
         })
     }
 
-    /// When a read waiting with the Core's `partial_after` answers for the partial: now, or when
-    /// the gap since the last such answer is over; `None` when the Core does not listen or has it.
-    pub fn due(&self, after: Option<u64>) -> Option<Instant> {
+    /// When a read waiting with the Core's `partial_after` answers for the partial: `now` (the
+    /// read's own clock reading, so a first partial is due at once and not a moment after the read
+    /// looked), or when the gap since the last such answer is over; `None` when the Core does not
+    /// listen or has it.
+    pub fn due(&self, after: Option<u64>, now: Instant) -> Option<Instant> {
         let b = self.block.as_ref()?;
         if after? == self.rev || visible(&b.text).is_empty() {
             return None;
         }
-        Some(self.shown.map_or_else(Instant::now, |t| t + EVERY))
+        Some(self.shown.map_or(now, |t| t + EVERY))
     }
 
     /// A read answered with it.
@@ -108,22 +110,26 @@ mod tests {
     async fn a_new_piece_is_due_at_most_every_gap_and_its_word_waits_for_whitespace() {
         let mut p = Partial::default();
         let r = Redactor::new();
-        assert_eq!(p.due(Some(0)), None, "nothing written");
+        assert_eq!(p.due(Some(0), Instant::now()), None, "nothing written");
         p.add(false, "Hel", 4);
         assert_eq!(p.view(&r), None, "no whole word yet");
-        assert_eq!(p.due(Some(0)), None);
+        assert_eq!(p.due(Some(0), Instant::now()), None);
         p.add(false, "lo wor", 4);
         let v = p.view(&r).unwrap();
         assert_eq!((v.seq, v.text.as_str(), v.thinking), (4, "Hello ", false));
         // The Core does not listen: never due.
-        assert_eq!(p.due(None), None);
+        assert_eq!(p.due(None, Instant::now()), None);
         let now = Instant::now();
-        assert_eq!(p.due(Some(0)), Some(now), "first one at once");
+        assert_eq!(
+            p.due(Some(0), Instant::now()),
+            Some(now),
+            "first one at once"
+        );
         p.shown();
-        assert_eq!(p.due(Some(v.rev)), None, "the Core has it");
+        assert_eq!(p.due(Some(v.rev), Instant::now()), None, "the Core has it");
         p.add(false, "ld ", 4);
         assert_eq!(
-            p.due(Some(v.rev)),
+            p.due(Some(v.rev), Instant::now()),
             Some(now + EVERY),
             "the next after the gap"
         );
@@ -134,7 +140,7 @@ mod tests {
         assert!(p.view(&r).is_some());
         p.kept(Some("assistant_text"));
         assert_eq!(p.view(&r), None);
-        assert_eq!(p.due(Some(0)), None);
+        assert_eq!(p.due(Some(0), Instant::now()), None);
     }
 
     #[test]

@@ -45,6 +45,13 @@ while (my $line = <STDIN>) {{
             $asking = 1;
             print qq({{"type":"control_request","request_id":"a1","request":{{"subtype":"can_use_tool","tool_name":"Bash","display_name":"Bash","input":{{"command":"rm -rf scratch"}}}}}}\n);
         }}
+        elsif ($t eq 'stream') {{
+            for my $w ('Light', 'houses ', 'guide ', 'ships ', 'home ', 'at ', 'night. ') {{
+                print qq({{"type":"stream_event","event":{{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":"$w"}}}},"parent_tool_use_id":null}}\n);
+                select(undef, undef, undef, 0.15);
+            }}
+            say('Lighthouses guide ships home at night.'); done();
+        }}
         elsif ($t eq 'bye') {{ say('echo:bye'); done(); select(undef, undef, undef, 0.3); exit 0; }}
         else {{ say("echo:$t"); done(); }}
     }}
@@ -322,4 +329,41 @@ async fn a_restarted_runner_reloads_a_waiting_session_as_interrupted() {
     drop(d);
     let d = AgentDriver::new(config, fake(&root.0)).unwrap();
     assert_eq!(d.states()[SESSION], AgentState::Interrupted);
+}
+
+/// What the Core does while a client listens: reads from the last seq with `partial_after`, and
+/// is answered early by each new partial while the answer is being written (N: live typing).
+#[tokio::test]
+async fn a_read_waiting_with_partial_after_is_answered_by_the_text_being_written() {
+    let (d, _root) = driver("live-partial");
+    d.start(live(SESSION, None)).unwrap();
+    let ev = until(&d, "ready", waiting(1)).await;
+    let mut after = ev.last_seq;
+    d.send(SESSION, "stream".to_owned()).unwrap();
+    let (mut seen, mut texts) = (0u64, Vec::new());
+    let end = tokio::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        let read = AgentRead {
+            session: SESSION.to_owned(),
+            after,
+            wait_ms: Some(5_000),
+            gw_after: 0,
+            partial_after: Some(seen),
+        };
+        let ev = d.read(&read).await.unwrap();
+        if let Some(p) = ev.partial.as_ref().filter(|p| p.rev != seen) {
+            seen = p.rev;
+            texts.push(p.text.clone());
+        }
+        after = after.max(ev.last_seq);
+        if ev
+            .entries
+            .iter()
+            .any(|e| e.body["type"] == "assistant_text")
+        {
+            break;
+        }
+        assert!(tokio::time::Instant::now() < end, "no answer: {texts:?}");
+    }
+    assert!(texts.len() >= 3, "partials while it was written: {texts:?}");
 }
