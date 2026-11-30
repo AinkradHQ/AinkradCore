@@ -429,7 +429,12 @@
 ///    `project.created` event, and linked by the Brain instead of a room of its own. `POST /projects/from-github`
 ///    takes 1-50 repos (was 10), read from GitHub eight at a time, and is all or nothing (the kind is set in the
 ///    same step). An older Core ignores the body, the fields and the 50, and 404s the routes.
-pub const API_MINOR: u32 = 112;
+/// 114: live answer text (2026-11-30; 113 is the session-owner module's). `agent.partial` on the event
+///    WebSocket only, with `live: true` on `Event`: `{session, seq, rev, text, thinking, cut}`, the text so
+///    far of the block a session's harness is writing, never stored or replayed; the block's
+///    `assistant_text`/`thinking` entry at `seq` or later replaces it. `x-event-kinds` lists it. An older
+///    Core sends none; an older client skips the kind.
+pub const API_MINOR: u32 = 114;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

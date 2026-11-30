@@ -138,6 +138,9 @@ pub struct Decoder {
     user_messages: HashSet<String>,
     /// Tool call ids and text part ids already announced.
     seen: HashSet<String>,
+    /// Text parts being written, whose `message.part.delta`s are `TextDelta`s (a reasoning
+    /// part's deltas carry `field: "text"` too, and are skipped).
+    writing: HashSet<String>,
     /// This turn's completed assistant messages → their use. A message completes more than
     /// once on the wire, so it is keyed, not summed.
     steps: HashMap<String, Usage>,
@@ -194,6 +197,16 @@ impl Decoder {
                 vec![]
             }
             "message.part.updated" => self.part(&p["part"]),
+            "message.part.delta"
+                if p["field"] == "text" && self.writing.contains(&text(&p["partID"])) =>
+            {
+                match p["delta"].as_str() {
+                    Some(t) if !t.is_empty() => {
+                        vec![HarnessEvent::TextDelta { text: t.to_owned() }]
+                    }
+                    _ => vec![],
+                }
+            }
             "permission.asked" => {
                 let mut input = p["metadata"].clone();
                 if let Some(o) = input.as_object_mut() {
@@ -251,12 +264,17 @@ impl Decoder {
                 }
                 events
             }
-            // A text part is final once it has an end time.
+            // A text part is final once it has an end time; until then its deltas are shown.
+            Some("text") if part["time"]["end"].is_null() => {
+                self.writing.insert(text(&part["id"]));
+                vec![]
+            }
             Some("text")
                 if !part["time"]["end"].is_null()
                     && part["text"].as_str().is_some_and(|t| !t.is_empty())
                     && self.seen.insert(text(&part["id"])) =>
             {
+                self.writing.remove(&text(&part["id"]));
                 vec![HarnessEvent::AssistantText {
                     text: text(&part["text"]),
                 }]
@@ -266,6 +284,7 @@ impl Decoder {
     }
 
     fn idle(&mut self) -> Vec<HarnessEvent> {
+        self.writing.clear();
         let mut turn = Usage::default();
         let mut cost = 0.0;
         for step in std::mem::take(&mut self.steps).into_values() {

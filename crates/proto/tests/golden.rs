@@ -630,6 +630,7 @@ fn v2_agent_frames_are_pinned() {
             session: "as_a".to_owned(),
             after: 3,
             wait_ms: Some(20000),
+            partial_after: None,
         })),
     );
     v2(
@@ -640,6 +641,7 @@ fn v2_agent_frames_are_pinned() {
             gateway: vec![],
             plan_limit: None,
             folder: None,
+            partial: None,
             session: "as_a".to_owned(),
             state: AgentState::Ended,
             last_seq: 4,
@@ -667,6 +669,7 @@ fn v2_agent_frames_are_pinned() {
             session: "as_a".to_owned(),
             after: 3,
             wait_ms: None,
+            partial_after: None,
         })),
     );
     // C4: connection tools, one op both ways (`agent.tools`).
@@ -792,6 +795,7 @@ fn v2_agent_frames_are_pinned() {
                 }],
             }),
             folder: None,
+            partial: None,
         })),
     );
     v2(

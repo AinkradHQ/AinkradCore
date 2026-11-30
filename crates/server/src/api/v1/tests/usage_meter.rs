@@ -115,6 +115,7 @@ fn events(id: &str, usage: Tokens, entries: Vec<TranscriptEntry>) -> AgentEvents
         gateway: vec![],
         plan_limit: None,
         folder: None,
+        partial: None,
     }
 }
 

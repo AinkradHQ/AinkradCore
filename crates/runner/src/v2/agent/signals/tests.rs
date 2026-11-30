@@ -236,6 +236,7 @@ async fn ended(name: &str, plan_limit: bool, emit: Emit) -> AgentEvents {
                 after: 0,
                 wait_ms: Some(50),
                 gw_after: 0,
+                partial_after: None,
             })
             .await
             .unwrap();
@@ -422,6 +423,7 @@ async fn read(d: &Arc<AgentDriver>) -> AgentEvents {
         after: 0,
         wait_ms: Some(0),
         gw_after: 0,
+        partial_after: None,
     })
     .await
     .unwrap()

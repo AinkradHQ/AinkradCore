@@ -393,13 +393,21 @@ impl HarnessExecutor {
                 }
                 continue;
             }
-            emit(Report::Event(match &event {
-                HarnessEvent::ToolResult { .. } => tools.result(&event, turn.tool_output),
+            emit(match &event {
+                HarnessEvent::TextDelta { text } | HarnessEvent::ThinkingDelta { text } => {
+                    Report::Partial {
+                        thinking: matches!(event, HarnessEvent::ThinkingDelta { .. }),
+                        text: text.clone(),
+                    }
+                }
+                HarnessEvent::ToolResult { .. } => {
+                    Report::Event(tools.result(&event, turn.tool_output))
+                }
                 _ => {
                     tools.started(&event);
-                    super::tools::event(&event)
+                    Report::Event(super::tools::event(&event))
                 }
-            }))
+            })
             .await;
             began |= !matches!(event, HarnessEvent::Exited { .. });
             let counted = meter.see(&event);

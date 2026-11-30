@@ -173,6 +173,7 @@ async fn sessions_list_read_and_replay_their_transcript_by_seq() {
         outcome: None,
         plan_limit: None,
         folder: None,
+        partial: None,
     };
     assert_eq!(
         store::apply(&fx.app.pool, &s.id, &ev, NOW).await.unwrap(),
@@ -377,6 +378,7 @@ async fn a_module_drives_only_its_own_live_sessions() {
         session: owned.id.clone(),
         after: 0,
         wait_ms: None,
+        partial_after: None,
     });
     assert!(why(citadel.instruct(&fx.app, &owned.id, read).await).contains("only stop"));
     let other = Command::AgentSend(AgentSend {

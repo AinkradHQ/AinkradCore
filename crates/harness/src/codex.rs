@@ -345,6 +345,11 @@ impl Decoder {
                     input: item.clone(),
                 }]
             }
+            // The agent message being written: its whole text comes with `item/completed`.
+            "item/agentMessage/delta" => match p["delta"].as_str() {
+                Some(t) if !t.is_empty() => vec![HarnessEvent::TextDelta { text: t.to_owned() }],
+                _ => vec![],
+            },
             "item/completed" => match &p["item"] {
                 item if item["type"] == "agentMessage" => match item["text"].as_str() {
                     Some(t) if !t.is_empty() => {

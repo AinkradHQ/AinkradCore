@@ -66,6 +66,7 @@ async fn a_terminal_for_a_session_starts_in_the_sessions_folder() {
         gateway: vec![],
         plan_limit: None,
         folder: Some(folder.to_str().unwrap().to_owned()),
+        partial: None,
     };
     store::apply(&fx.core.app.pool, &s.id, &ev, "2026-01-01T00:00:00Z")
         .await

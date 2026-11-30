@@ -51,6 +51,7 @@ mod front;
 mod gw;
 mod history;
 pub mod lent;
+mod partial;
 mod plan;
 mod signals;
 mod sub;
@@ -372,6 +373,8 @@ struct Live {
     pending_limit: Option<ainkrad_proto::v2::Ceiling>,
     /// What the gateway reported, on its own channel and numbering (never the transcript).
     reports: gw::Reports,
+    /// The answer block being written (`AgentEvents::partial`), never the transcript.
+    partial: partial::Partial,
 }
 
 pub struct AgentDriver {
@@ -561,7 +564,7 @@ impl AgentDriver {
         let deadline = tokio::time::Instant::now() + wait;
         loop {
             let notified = self.changed.notified();
-            {
+            let wake = {
                 let mut all = self.sessions.lock().unwrap();
                 let live = all.get_mut(&req.session).ok_or_else(no_session)?;
                 ack(&self.config, &req.session, live, req.after);
@@ -575,13 +578,25 @@ impl AgentDriver {
                     || fresh
                 {
                     live.reports.mark_shown();
+                    if events.partial.is_some() {
+                        live.partial.shown();
+                    }
                     return Ok(events);
                 }
-                if tokio::time::Instant::now() >= deadline {
+                // A new partial ends it too, at most every `partial::EVERY` (the last piece at the
+                // end of that gap), and only for a Core that listens (`partial_after`).
+                let now = tokio::time::Instant::now();
+                let due = live.partial.due(req.partial_after);
+                if due.is_some_and(|at| at <= now) {
+                    live.partial.shown();
                     return Ok(events);
                 }
-            }
-            let _ = tokio::time::timeout_at(deadline, notified).await;
+                if now >= deadline {
+                    return Ok(events);
+                }
+                due.map_or(deadline, |at| at.min(deadline))
+            };
+            let _ = tokio::time::timeout_at(wake, notified).await;
         }
     }
 
@@ -733,6 +748,7 @@ impl AgentDriver {
             reports: gw::Reports::default(),
             gw_forwarding: false,
             drain_until: None,
+            partial: partial::Partial::default(),
         });
         live.stopped = false;
         live.drain_until = None;
@@ -1110,6 +1126,10 @@ impl AgentDriver {
                             "class": class, "reason": reason}),
                 Report::Dropped { reason } => json!({"type": "dropped", "reason": reason}),
                 Report::Progress { .. } => return,
+                Report::Partial { thinking, text } => {
+                    live.partial.add(thinking, &text, live.meta.last_seq + 1);
+                    return;
+                }
                 Report::Approval {
                     id,
                     tool,
@@ -1442,6 +1462,7 @@ fn push(cfg: &AgentConfig, session: &str, live: &mut Live, mut body: Value) {
     if body.to_string().len() > MAX_ENTRY_BYTES {
         body = json!({"type": "truncated"});
     }
+    live.partial.kept(body["type"].as_str());
     live.meta.last_seq += 1;
     let entry = TranscriptEntry {
         seq: live.meta.last_seq,
@@ -1537,6 +1558,7 @@ fn events(session: &str, live: &Live, after: u64) -> AgentEvents {
         gateway: live.reports.batch(),
         plan_limit: live.meta.plan_limit.clone(),
         folder: live.meta.folder.clone(),
+        partial: live.partial.view(&live.redactor),
     }
 }
 
@@ -1608,6 +1630,7 @@ fn reload(cfg: &AgentConfig) -> HashMap<String, Live> {
             reports: gw::Reports::default(),
             gw_forwarding: false,
             drain_until: None,
+            partial: partial::Partial::default(),
         };
         live.reports = gw::Reports::load(cfg, &session, &live.meta);
         // A socket a dead runner left is no gateway: nothing listens on it.

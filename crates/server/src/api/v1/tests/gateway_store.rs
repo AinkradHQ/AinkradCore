@@ -97,6 +97,7 @@ fn events(g: &G, reports: Vec<GatewayReport>, entries: Vec<TranscriptEntry>) -> 
         gateway: reports,
         plan_limit: None,
         folder: None,
+        partial: None,
     }
 }
 

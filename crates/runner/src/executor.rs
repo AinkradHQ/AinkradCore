@@ -74,6 +74,10 @@ impl Job {
 pub enum Report {
     /// A transcript chunk.
     Event(serde_json::Value),
+    /// More of the answer block being written (the harness's `TextDelta`, or `ThinkingDelta`
+    /// when `thinking`): only the new piece. Live only, never a transcript chunk: the block's
+    /// whole `assistant_text` (`thinking`) chunk follows.
+    Partial { thinking: bool, text: String },
     /// The run's token totals so far.
     Usage(Tokens),
     /// The run moved to the next entry of its fallback chain (E15.3): sent before that

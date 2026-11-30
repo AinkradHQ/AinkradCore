@@ -37,6 +37,7 @@ pub(super) fn answer(s: &store::Session, folder: Option<&str>) -> AgentEvents {
         gateway: vec![],
         plan_limit: None,
         folder: folder.map(str::to_owned),
+        partial: None,
     }
 }
 

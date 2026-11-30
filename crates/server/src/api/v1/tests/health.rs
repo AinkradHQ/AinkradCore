@@ -71,6 +71,7 @@ async fn feed(g: &G, reports: Vec<GatewayReport>, now: &str) {
         gateway: reports,
         plan_limit: None,
         folder: None,
+        partial: None,
     };
     store::apply(&g.fx.app.pool, &g.session.id, &ev, now)
         .await

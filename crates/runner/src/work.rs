@@ -57,6 +57,8 @@ pub(crate) async fn work<E: Executor>(
                 let (mut seq, mut useq) = (0, 0);
                 while let Some(report) = chunks.recv().await {
                     let msg = match report {
+                        // A project run's transcript is its chunks: the live text is not sent.
+                        Report::Partial { .. } => continue,
                         Report::Event(mut payload) => {
                             redactor.json(&mut payload);
                             seq += 1;

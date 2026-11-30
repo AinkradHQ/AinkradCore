@@ -401,6 +401,39 @@ pub struct AgentRead {
     /// or below it may be dropped by the runner (KAN-435).
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub gw_after: u64,
+    /// The `AgentPartial::rev` the Core was last shown (0 for none), sent only while a client
+    /// listens for `agent.partial`: a partial whose `rev` differs ends the wait too, at most every
+    /// `PARTIAL_EVERY`. Absent, a partial never ends the wait (it still rides along).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partial_after: Option<u64>,
+}
+
+/// The shortest gap between two answers to `agent.read` that a new partial ended (10 a second).
+pub const PARTIAL_EVERY_MS: u64 = 100;
+
+/// The most of a block's text a partial carries: past it the partial stops growing (`cut`) and
+/// the block's whole entry is what shows the rest.
+pub const MAX_PARTIAL_BYTES: usize = 32 * 1024;
+
+/// The answer block a session's harness is writing now (Claude's `text_delta`/`thinking_delta`,
+/// Codex's and OpenCode's text deltas): live only, never a transcript entry. `text` is the whole
+/// block so far, not a piece: each partial replaces the one before. It is redacted, and cut after
+/// its last whitespace, so a secret still being written never shows in part.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AgentPartial {
+    /// Changes at each piece the harness adds (any change, not only growth: a runner restart
+    /// starts it again).
+    pub rev: u64,
+    /// The `seq` the transcript was at when the block began, plus one: its whole entry
+    /// (`assistant_text`, or `thinking`) has this `seq` or a later one.
+    pub seq: u64,
+    /// A reasoning block (`thinking`), not answer text.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thinking: bool,
+    pub text: String,
+    /// `text` stopped at `MAX_PARTIAL_BYTES`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
 }
 
 fn is_zero_u64(n: &u64) -> bool {
@@ -515,6 +548,9 @@ pub struct AgentEvents {
     /// worktree is moved away when its run ends, so after the end it may no longer exist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+    /// The block being written now, while one is (`AgentPartial`); gone once its entry is kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partial: Option<AgentPartial>,
 }
 
 #[cfg(test)]

@@ -303,6 +303,7 @@ async fn snapshot(s: &S, id: &str, claimed: &str, p: PlanLimit, secs: i64) {
         gateway: vec![],
         plan_limit: Some(p),
         folder: None,
+        partial: None,
     };
     store::apply(&s.fx.app.pool, id, &ev, &at(secs))
         .await
@@ -404,6 +405,7 @@ async fn a_gateway_sessions_harness_signals_are_ignored() {
         gateway: vec![],
         plan_limit: Some(plan("rejected", 1.0, Some(unix_secs(NOW).unwrap() + 60))),
         folder: None,
+        partial: None,
     };
     store::apply(&g.fx.app.pool, &g.session.id, &ev, &at(0))
         .await

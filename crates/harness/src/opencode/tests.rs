@@ -523,3 +523,24 @@ fn a_gateway_session_reaches_the_gateway_and_holds_no_key() {
         json!({"providerID": "opencode", "modelID": "nemotron"})
     );
 }
+
+/// Each agent message's text deltas add up to its whole `AssistantText`, which follows them.
+#[test]
+fn text_deltas_add_up_to_the_whole_message_that_follows() {
+    for fixture in [APPROVE_INTERRUPT, RESUME] {
+        let events = replay(fixture, &mut Decoder::default());
+        let mut so_far = String::new();
+        let mut whole = 0;
+        for e in &events {
+            match e {
+                HarnessEvent::TextDelta { text } => so_far.push_str(text),
+                HarnessEvent::AssistantText { text } => {
+                    assert_eq!(std::mem::take(&mut so_far), *text);
+                    whole += 1;
+                }
+                _ => {}
+            }
+        }
+        assert!(whole > 0 && so_far.is_empty(), "{so_far:?}");
+    }
+}
