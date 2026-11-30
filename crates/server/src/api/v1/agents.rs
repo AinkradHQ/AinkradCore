@@ -194,6 +194,11 @@ pub struct AgentSession {
     /// The name of the machine it runs on (`runner` is its id), for "Ran on X".
     #[schema(required = false)]
     pub placed_on: Option<String>,
+    /// The module that drives it (`brain` for a distillation), absent for a session a person or an
+    /// agent started. A client keeps these out of its own lists: the person never started them.
+    #[schema(required = false)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_module: Option<String>,
 }
 
 impl From<Session> for AgentSession {
@@ -259,6 +264,7 @@ impl From<Session> for AgentSession {
             skip_pools: None,
             place_reason: None,
             placed_on: None,
+            owner_module: s.owner_module.clone(),
         }
     }
 }

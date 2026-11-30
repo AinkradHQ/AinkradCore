@@ -1339,6 +1339,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/AgentSession/outcome`.
             public var outcome: OpenAPIRuntime.OpenAPIObjectContainer?
+            /// The module that drives it (`brain` for a distillation), absent for a session a person or an
+            /// agent started. A client keeps these out of its own lists: the person never started them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentSession/owner_module`.
+            public var ownerModule: Swift.String?
             /// Why the Core placed it where it runs (E15): `core`, `overflow` (the Core was full) or
             /// `pinned` (a runner-bound login); absent for a session placed before E15.
             ///
@@ -1457,6 +1462,7 @@ extension Components {
             ///   - live: A live conversation (`createAgentSession`'s `live`): the state is `waiting` between answers.
             ///   - model:
             ///   - outcome: Once over: `{"kind": "succeeded" | "failed" | "cancelled" | "token_cap" | "stalled" |
+            ///   - ownerModule: The module that drives it (`brain` for a distillation), absent for a session a person or an
             ///   - placeReason: Why the Core placed it where it runs (E15): `core`, `overflow` (the Core was full) or
             ///   - placedOn: The name of the machine it runs on (`runner` is its id), for "Ran on X".
             ///   - plan: Plan mode: the harness reads and plans, edits nothing (Claude Code's `plan`).
@@ -1503,6 +1509,7 @@ extension Components {
                 live: Swift.Bool? = nil,
                 model: Swift.String? = nil,
                 outcome: OpenAPIRuntime.OpenAPIObjectContainer? = nil,
+                ownerModule: Swift.String? = nil,
                 placeReason: Swift.String? = nil,
                 placedOn: Swift.String? = nil,
                 plan: Swift.Bool? = nil,
@@ -1549,6 +1556,7 @@ extension Components {
                 self.live = live
                 self.model = model
                 self.outcome = outcome
+                self.ownerModule = ownerModule
                 self.placeReason = placeReason
                 self.placedOn = placedOn
                 self.plan = plan
@@ -1596,6 +1604,7 @@ extension Components {
                 case live
                 case model
                 case outcome
+                case ownerModule = "owner_module"
                 case placeReason = "place_reason"
                 case placedOn = "placed_on"
                 case plan

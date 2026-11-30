@@ -3858,6 +3858,11 @@ export interface components {
              */
             outcome?: Record<string, never> | null;
             /**
+             * @description The module that drives it (`brain` for a distillation), absent for a session a person or an
+             *     agent started. A client keeps these out of its own lists: the person never started them.
+             */
+            owner_module?: string | null;
+            /**
              * @description Why the Core placed it where it runs (E15): `core`, `overflow` (the Core was full) or
              *     `pinned` (a runner-bound login); absent for a session placed before E15.
              */
