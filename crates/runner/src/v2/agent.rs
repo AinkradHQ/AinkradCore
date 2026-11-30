@@ -586,7 +586,7 @@ impl AgentDriver {
                 // A new partial ends it too, at most every `partial::EVERY` (the last piece at the
                 // end of that gap), and only for a Core that listens (`partial_after`).
                 let now = tokio::time::Instant::now();
-                let due = live.partial.due(req.partial_after);
+                let due = live.partial.due(req.partial_after, now);
                 if due.is_some_and(|at| at <= now) {
                     live.partial.shown();
                     return Ok(events);
