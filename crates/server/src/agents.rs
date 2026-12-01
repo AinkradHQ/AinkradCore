@@ -648,6 +648,9 @@ pub enum Invalid {
     Bad(&'static str),
     /// It names something only an `admin` device may (a 403).
     Forbidden(&'static str),
+    /// Its workspace is refused, with the workspace's own reason (a 400): "too many repositories
+    /// (22, at most 64)" says what to fix where "does not have its shape" did not (2026-12-01).
+    Workspace(String),
 }
 
 fn harness_ok(h: &str) -> bool {
@@ -697,13 +700,18 @@ pub fn validate_new(new: &store::NewSession<'_>, admin: bool) -> Result<(), Inva
             "naming broker secrets requires the admin scope",
         ));
     }
-    let workspace_ok = new.workspace.is_none_or(|w| {
-        serde_json::from_value::<Workspace>(w.clone())
-            .is_ok_and(|workspace| workspace.problem().is_none())
-    });
-    let policy = serde_json::from_value::<Policy>(new.policy.clone());
-    let Some(policy) = policy.ok().filter(|_| workspace_ok) else {
-        return Err(Invalid::Bad("workspace or policy does not have its shape"));
+    if let Some(w) = new.workspace {
+        let Ok(workspace) = serde_json::from_value::<Workspace>(w.clone()) else {
+            return Err(Invalid::Bad("the workspace does not have its shape"));
+        };
+        if let Some(why) = workspace.problem() {
+            return Err(Invalid::Workspace(format!(
+                "the workspace is refused: {why}"
+            )));
+        }
+    }
+    let Ok(policy) = serde_json::from_value::<Policy>(new.policy.clone()) else {
+        return Err(Invalid::Bad("the policy does not have its shape"));
     };
     if policy.problem().is_some() {
         return Err(Invalid::Bad(
@@ -780,6 +788,7 @@ impl ModuleAgents {
             .is_some_and(|d| d.usable() && d.scopes.iter().any(|s| s == "admin"));
         validate_new(new, admin).map_err(|e| match e {
             Invalid::Bad(why) | Invalid::Forbidden(why) => invalid_args(why),
+            Invalid::Workspace(why) => invalid_args(&why),
         })?;
         let sandbox_without_flag = serde_json::from_value::<ainkrad_proto::runner::Policy>(
             new.policy.clone(),

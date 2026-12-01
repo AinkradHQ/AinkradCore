@@ -33,6 +33,11 @@ pub struct Workspace {
     pub mirror: Option<i64>,
 }
 
+/// The most repos one workspace may name (the first and its `also`). A project's session takes all
+/// of the project's repos, and a real one already holds 22 (2026-12-01): the old cap of 16 refused
+/// every session of it.
+pub const MAX_REPOS: usize = 64;
+
 impl Workspace {
     /// Why this workspace must not reach git, if it must not.
     pub fn problem(&self) -> Option<String> {
@@ -47,8 +52,14 @@ impl Workspace {
         if self.mirror.is_some_and(|m| m < 1) {
             return Some("bad mirror repo id".into());
         }
-        if self.also.len() > 15 || self.also.iter().any(|w| !w.also.is_empty()) {
-            return Some("too many or nested repositories".into());
+        if self.also.len() >= MAX_REPOS {
+            return Some(format!(
+                "too many repositories ({}, at most {MAX_REPOS})",
+                self.also.len() + 1
+            ));
+        }
+        if self.also.iter().any(|w| !w.also.is_empty()) {
+            return Some("nested repositories".into());
         }
         if let Some(why) = self.also.iter().find_map(Workspace::problem) {
             return Some(why);

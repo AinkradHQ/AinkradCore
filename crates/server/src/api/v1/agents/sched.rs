@@ -163,6 +163,7 @@ fn forbidden(why: &'static str) -> ApiError {
 fn invalid(e: Invalid) -> ApiError {
     match e {
         Invalid::Bad(why) => ApiError::bad_request(why),
+        Invalid::Workspace(why) => ApiError::bad_request(why),
         Invalid::Forbidden(why) => forbidden(why),
     }
 }

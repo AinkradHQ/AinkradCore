@@ -445,3 +445,56 @@ async fn sessions_list_by_project() {
     let all = ids(&fx.ok("/api/v1/agent-sessions").await);
     assert!(all.contains(&mine.id) && all.contains(&other.id));
 }
+
+/// A project of 22 repos (a real one, 2026-12-01) starts a session: its workspace names them all
+/// and passes the checks (here it reaches the offline runner), where the old cap of 16 refused it
+/// as "workspace or policy does not have its shape". Past the cap the refusal says why.
+#[tokio::test]
+async fn a_project_of_many_repos_starts_and_a_refusal_says_why() {
+    let fx = fx().await;
+    let vm = super::secrets::runner(&fx, "vm").await;
+    let id = project(&fx, "big").await;
+    for i in 0..22 {
+        add(
+            &fx,
+            id,
+            &format!("r{i}"),
+            &format!("https://github.com/acme/r{i}.git"),
+            i == 0,
+        )
+        .await;
+    }
+    let started = create(
+        &fx,
+        json!({"runner": vm.id, "harness": "claude", "project_id": id}),
+    )
+    .await;
+    assert_eq!(code(&started).1, "runner_offline", "{}", started.1);
+    let over = id_with(&fx, 65).await;
+    let refused = create(
+        &fx,
+        json!({"runner": vm.id, "harness": "claude", "project_id": over}),
+    )
+    .await;
+    assert_eq!(refused.0, StatusCode::BAD_REQUEST, "{}", refused.1);
+    let why = refused.1["message"].as_str().unwrap_or("");
+    assert!(
+        why.contains("too many repositories (65, at most 64)"),
+        "{why}"
+    );
+}
+
+async fn id_with(fx: &Fx, n: usize) -> i64 {
+    let id = project(fx, &format!("p{n}")).await;
+    for i in 0..n {
+        add(
+            fx,
+            id,
+            &format!("r{i}"),
+            &format!("https://github.com/acme/r{i}.git"),
+            i == 0,
+        )
+        .await;
+    }
+    id
+}

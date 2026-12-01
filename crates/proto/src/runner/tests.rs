@@ -82,6 +82,33 @@ fn workspaces_never_carry_credentials_or_options() {
     }
 }
 
+/// A project's session names all of its repos: 22 (a real project) and 64 pass, 65 is refused and
+/// says so, and a repo inside an `also` one stays refused.
+#[test]
+fn a_workspace_names_up_to_64_repos() {
+    let repo = |i: usize| Workspace {
+        repo: format!("https://github.com/AinkradHQ/repo-{i}.git"),
+        base: "main".to_owned(),
+        branch: "ainkrad/x".to_owned(),
+        push: false,
+        name: format!("repo-{i}"),
+        also: vec![],
+        expected_head: None,
+        mirror: Some(i64::try_from(i).unwrap() + 1),
+    };
+    let with = |n: usize| Workspace {
+        also: (1..n).map(repo).collect(),
+        ..repo(0)
+    };
+    assert_eq!(with(22).problem(), None);
+    assert_eq!(with(super::workspace::MAX_REPOS).problem(), None);
+    let why = with(super::workspace::MAX_REPOS + 1).problem().unwrap();
+    assert!(why.contains("too many repositories (65"), "{why}");
+    let mut nested = with(2);
+    nested.also[0].also = vec![repo(9)];
+    assert_eq!(nested.problem().as_deref(), Some("nested repositories"));
+}
+
 /// An `Assign` without a policy (an older server) asks; the policy round-trips.
 #[test]
 fn the_default_policy_asks() {
