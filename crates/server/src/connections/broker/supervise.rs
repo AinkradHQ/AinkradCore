@@ -241,13 +241,32 @@ fn intake(app: App, runner: String, session: String, batch: ToolBatch) -> BoxFut
                     sealer: app.secrets.as_ref(),
                     now: &now,
                 };
-                if call.tool == crate::ops_catalog::SEARCH {
-                    let r = crate::ops_catalog::search_call(&app, &runner, &session, &call).await;
-                    push_result(&app, &runner, &session, (r, None), true);
-                    return;
-                }
-                if call.tool == crate::ops_catalog::CALL {
-                    let r = crate::ops_catalog::call_call(&app, &runner, &session, &call).await;
+                if call.tool == crate::ops_catalog::SEARCH || call.tool == crate::ops_catalog::CALL
+                {
+                    let id = call.id.clone();
+                    let run = async {
+                        if call.tool == crate::ops_catalog::SEARCH {
+                            crate::ops_catalog::search_call(&app, &runner, &session, &call).await
+                        } else {
+                            crate::ops_catalog::call_call(&app, &runner, &session, &call).await
+                        }
+                    };
+                    // A panic (a broken catalogue, 2026-12-01) answers at once instead of leaving the
+                    // session's harness waiting out its 120 s timeout.
+                    let r = std::panic::AssertUnwindSafe(run)
+                        .catch_unwind()
+                        .await
+                        .unwrap_or_else(|_| {
+                            tracing::error!(session, "a Code Mode call panicked");
+                            ToolResult {
+                                approval: None,
+                                id,
+                                ok: false,
+                                result: None,
+                                code: Some("unavailable".to_owned()),
+                                message: Some("the Core could not answer; try again".to_owned()),
+                            }
+                        });
                     push_result(&app, &runner, &session, (r, None), true);
                     return;
                 }
