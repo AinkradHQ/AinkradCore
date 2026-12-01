@@ -114,6 +114,13 @@ pub const QUERY: &[&str] = &[
     "days",
     // GET /jobs (E15)
     "state",
+    // GET /agent-sessions/{id}/files, /ops/history, /audit/stats, /projects/{id}/run-configs/{c}/env-diff: missing
+    // here, so every call was refused (2026-12-01); `every_query_parameter_of_the_contract_is_allowed` keeps it so.
+    "dir",
+    "hours",
+    "tz_offset_mins",
+    "a",
+    "b",
 ];
 
 /// A page of a list: the cursor to continue after (its meaning is per route) and how many.
