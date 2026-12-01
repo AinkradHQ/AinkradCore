@@ -514,6 +514,7 @@ pub async fn create(
     } else {
         agents::validate_new(&new, admin).map_err(|e| match e {
             agents::Invalid::Bad(why) => ApiError::bad_request(why),
+            agents::Invalid::Workspace(why) => ApiError::bad_request(why),
             agents::Invalid::Forbidden(why) => {
                 ApiError::new(StatusCode::FORBIDDEN, "forbidden_scope", why)
             }
