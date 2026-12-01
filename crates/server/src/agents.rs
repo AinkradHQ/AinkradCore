@@ -36,6 +36,7 @@ mod launch;
 pub mod lend;
 pub(crate) mod live;
 pub mod login;
+mod orientation;
 pub mod partial;
 pub mod plan_check;
 pub mod rules;

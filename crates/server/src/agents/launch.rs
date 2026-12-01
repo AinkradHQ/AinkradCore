@@ -323,13 +323,20 @@ pub(super) async fn launch(app: &App, s: &Session, resume: bool) -> Result<(), R
             why,
         )));
     }
-    // What a module says the session starts with, read at every start (P3-03).
+    // What a module says the session starts with, read at every start (P3-03), behind what a
+    // project's session is told about its project, repos and the Brain (2026-12-01).
     let mut instructions = None;
     for module in app.modules.iter() {
         if let Some(text) = module.session_instructions(app, &s.id).await {
             instructions = Some(text);
             break;
         }
+    }
+    if let Some(head) = super::orientation::for_session(app, s, instructions.is_some()).await {
+        instructions = Some(match instructions {
+            Some(rest) => format!("{head}\n\n{rest}"),
+            None => head,
+        });
     }
     // From here the harness may start on this account whatever the answer: it is final.
     // A session cancelled meanwhile is not started.
