@@ -3,9 +3,11 @@ use super::*;
 use crate::v2::agent::secrets::private_dir;
 use ainkrad_proto::v2::valid_session_id;
 
-/// `requests`, checked: 1 to 16 repos, real remotes and refs, unique safe names when several.
+/// `requests`, checked: 1 to `MAX_REPOS` repos (the Core's own cap, so a project the Core accepts
+/// is not refused here: 22 repos were, 2026-12-01), real remotes and refs, unique safe names when
+/// several.
 fn check_requests(requests: &[SessionWorkspace]) -> Result<(), String> {
-    if requests.is_empty() || requests.len() > 16 {
+    if requests.is_empty() || requests.len() > ainkrad_proto::runner::MAX_REPOS {
         return Err("invalid workspace generation or repository count".into());
     }
     let mut names = std::collections::HashSet::new();
@@ -236,5 +238,34 @@ impl Workspaces {
                 let _ = std::fs::remove_dir(entry.path());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod repo_count {
+    use super::*;
+
+    fn repos(n: usize) -> Vec<SessionWorkspace> {
+        (0..n)
+            .map(|i| SessionWorkspace {
+                repo: format!("https://github.com/acme/r{i}.git"),
+                reference: "main".into(),
+                branch: "ainkrad/x".into(),
+                name: format!("r{i}"),
+                mirror: Some(i64::try_from(i).unwrap() + 1),
+            })
+            .collect()
+    }
+
+    /// The runner takes as many repos as the Core lets a workspace name, and no more.
+    #[test]
+    fn a_session_takes_as_many_repos_as_the_core_allows() {
+        assert_eq!(check_requests(&repos(22)), Ok(()));
+        assert_eq!(
+            check_requests(&repos(ainkrad_proto::runner::MAX_REPOS)),
+            Ok(())
+        );
+        assert!(check_requests(&repos(ainkrad_proto::runner::MAX_REPOS + 1)).is_err());
+        assert!(check_requests(&[]).is_err());
     }
 }
