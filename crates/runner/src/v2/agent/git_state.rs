@@ -13,7 +13,15 @@ use super::{AgentDriver, refuse};
 impl AgentDriver {
     pub async fn git_state(&self, req: AgentGit) -> Result<AgentGitState, StreamError> {
         let root = self.folder_of(&req.session)?;
+        let branch = {
+            let all = self.sessions.lock().unwrap();
+            all.get(&req.session)
+                .and_then(|s| s.meta.work_branch.clone())
+        };
         let repos = tokio::task::spawn_blocking(move || {
+            if let Some(b) = &branch {
+                adopt_all(&root, b);
+            }
             repos_of(&root)
                 .into_iter()
                 .map(|(dir, work)| read(dir, &work))
@@ -26,6 +34,22 @@ impl AgentDriver {
             repos,
         })
     }
+}
+
+/// Moves every repo of `root` that has work onto `branch` (`ainkrad_sys::git::adopt`).
+pub(super) fn adopt_all(root: &Path, branch: &str) {
+    for (_, work) in repos_of(root) {
+        let _ = ainkrad_sys::git::adopt(&work, branch);
+    }
+}
+
+/// [`adopt_all`] for a session whose turn just ended, off the async threads; nothing for a session
+/// that is not a project's.
+pub(super) fn adopt_later(meta: &super::Meta) {
+    let (Some(folder), Some(branch)) = (meta.folder.clone(), meta.work_branch.clone()) else {
+        return;
+    };
+    tokio::task::spawn_blocking(move || adopt_all(Path::new(&folder), &branch));
 }
 
 fn is_dir(p: &Path) -> bool {

@@ -48,9 +48,18 @@ pub(super) fn text(
                 .collect();
             out += &format!(
                 " Its {} repositories are checked out side by side in the current folder, one \
-                 folder each: {}. Each is on the branch `{}`. Work across them as one project.",
+                 folder each: {}. Each starts on its base branch; when you change one, Ainkrad \
+                 moves that work onto the branch `{}` at the end of your turn (commit there, never \
+                 push). Work across them as one project.",
                 repos.len(),
                 repos.join(", "),
+                w.branch
+            );
+        }
+        Some(w) if w.mirror.is_some() => {
+            out += &format!(
+                " Its repository is the current folder, on its base branch; when you change it, \
+                 Ainkrad moves that work onto the branch `{}` at the end of your turn.",
                 w.branch
             );
         }
