@@ -287,6 +287,37 @@
       ],
       "type": "object"
     },
+    "AgentGit": {
+      "description": "Core to runner: the repos of session `session`'s folder.",
+      "properties": {
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "type": "object"
+    },
+    "AgentGitState": {
+      "description": "Runner to Core: the repos of the folder, by `dir`, at most `MAX_REPOS`.",
+      "properties": {
+        "repos": {
+          "items": {
+            "$ref": "#/$defs/RepoState"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session",
+        "repos"
+      ],
+      "type": "object"
+    },
     "AgentKey": {
       "description": "One key of the lease: the secret lease to redeem and the host keys of the machine it logs in to.",
       "properties": {
@@ -1776,6 +1807,20 @@
           "properties": {
             "op": {
               "const": "login.export",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/AgentGit",
+          "description": "(After every older op.) Each repo of a session's folder and where it stands (2026-12-01).",
+          "properties": {
+            "op": {
+              "const": "agent.git",
               "type": "string"
             }
           },
@@ -5762,6 +5807,19 @@
           "type": "object"
         },
         {
+          "$ref": "#/$defs/AgentGitState",
+          "properties": {
+            "op": {
+              "const": "agent.git",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
           "description": "An op from a newer runner. Never sent.",
           "properties": {
             "op": {
@@ -5806,6 +5864,69 @@
         "files",
         "insertions",
         "deletions"
+      ],
+      "type": "object"
+    },
+    "RepoState": {
+      "description": "One repo of a session's folder.",
+      "properties": {
+        "ahead": {
+          "description": "Commits on the branch and not on its upstream, and the other way; with an upstream only.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "behind": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "branch": {
+          "description": "The checked-out branch; absent on a detached `HEAD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changed": {
+          "description": "Tracked files changed (staged or not) or in conflict.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dir": {
+          "description": "Relative to the folder; empty when the folder itself is the repo.",
+          "type": "string"
+        },
+        "unreadable": {
+          "default": false,
+          "description": "The repo could not be read safely (a link, a borrowed store, a filter in its config…):\nevery other field is empty.",
+          "type": "boolean"
+        },
+        "untracked": {
+          "description": "Files git does not track and does not ignore.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "upstream": {
+          "description": "The branch's upstream (`origin/main`); absent when it has none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dir",
+        "changed",
+        "untracked"
       ],
       "type": "object"
     },

@@ -44,6 +44,7 @@ use crate::{Answer, Control, Executor, Job, Report};
 
 mod attach;
 mod files;
+mod git_state;
 pub mod secrets;
 use secrets::{Delivered, Redeem};
 mod docs;
@@ -530,6 +531,7 @@ impl AgentDriver {
                     &ainkrad_proto::v2::OP_AGENT_FILES,
                     &ainkrad_proto::v2::OP_AGENT_REVERT,
                     &ainkrad_proto::v2::OP_AGENT_WRITE,
+                    &ainkrad_proto::v2::OP_AGENT_GIT,
                     &ainkrad_proto::v2::CAP_EFFORT,
                 ])
                 .chain(

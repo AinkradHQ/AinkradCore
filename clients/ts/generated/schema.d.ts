@@ -500,6 +500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent-sessions/{id}/git": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAgentSessionRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent-sessions/{id}/interrupt": {
         parameters: {
             query?: never;
@@ -3760,6 +3776,41 @@ export interface components {
         AgentOrder: {
             agent: string;
             items: components["schemas"]["OrderItem"][];
+        };
+        /** @description One repo of a session's folder and where it stands. */
+        AgentRepoState: {
+            /**
+             * Format: int32
+             * @description Commits on the branch and not on its upstream; with an upstream only.
+             */
+            ahead?: number | null;
+            /**
+             * Format: int32
+             * @description Commits on the upstream and not on the branch; with an upstream only.
+             */
+            behind?: number | null;
+            /** @description The checked-out branch; absent on a detached `HEAD`. */
+            branch?: string | null;
+            /**
+             * Format: int32
+             * @description Tracked files changed (staged or not) or in conflict.
+             */
+            changed: number;
+            /** @description Relative to the session's folder; empty when the folder itself is the repo. */
+            dir: string;
+            /** @description The runner would not read this repo safely; every other field is empty. */
+            unreadable: boolean;
+            /**
+             * Format: int32
+             * @description Files git neither tracks nor ignores.
+             */
+            untracked: number;
+            /** @description The branch's upstream, such as `origin/main`; absent when it has none. */
+            upstream?: string | null;
+        };
+        /** @description The git repos of a session's folder, by `dir`. */
+        AgentRepos: {
+            repos: components["schemas"]["AgentRepoState"][];
         };
         /** @description A secret for the session: the broker's secret `name`, delivered under `var`. */
         AgentSecret: {
@@ -8948,6 +8999,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAgentSessionRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The session's id, `as_…` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each git repo of the session's folder on its runner, by `dir`: the folder itself (`dir` empty) when it is one repo, else every repo directly inside it (a project session's repos side by side), at most 64. Each has its branch, its upstream and how far ahead and behind it is, and how many tracked files are changed and untracked files are new; `unreadable` when the runner would not read it safely. Read like the transcript. 409 `session_folder_unknown`, `session_folder_gone`, `unsupported_command` (a runner too old), `runner_offline` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRepos"];
                 };
             };
             400: components["responses"]["BadRequest"];

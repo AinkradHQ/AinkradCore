@@ -277,6 +277,7 @@ use super::{
         agents::stop_subagent,
         agents::mode,
         agents::files::list,
+        agents::files::repos,
         agents::files::revert,
         agents::files::write,
         agents::rules::list,

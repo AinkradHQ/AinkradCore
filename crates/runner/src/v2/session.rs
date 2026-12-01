@@ -618,6 +618,7 @@ impl Session {
             | Command::AgentFiles(_)
             | Command::AgentRevert(_)
             | Command::AgentWrite(_)
+            | Command::AgentGit(_)
             | Command::GatewayTest(_)
             | Command::GatewayCall(_) => self.start_agent(stream, command),
             Command::RunStart(_)
@@ -978,6 +979,7 @@ impl Session {
                 Command::AgentFiles(req) => agent.files(req).map(Reply::AgentFiles),
                 Command::AgentRevert(req) => agent.revert(req).map(Reply::AgentRevert),
                 Command::AgentWrite(req) => agent.write(req).map(Reply::AgentWrite),
+                Command::AgentGit(req) => agent.git_state(req).await.map(Reply::AgentGit),
                 Command::AgentLimit(req) => agent.limit(req).map(Reply::AgentLimit),
                 Command::AgentTools(req) => agent.tools(&req).await.map(Reply::AgentTools),
                 Command::GatewayTest(req) => agent.gateway_test(req).await.map(Reply::GatewayTest),

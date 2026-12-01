@@ -1207,6 +1207,100 @@ extension Components {
                 case items
             }
         }
+        /// One repo of a session's folder and where it stands.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AgentRepoState`.
+        public struct AgentRepoState: Codable, Hashable, Sendable {
+            /// Commits on the branch and not on its upstream; with an upstream only.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/ahead`.
+            public var ahead: Swift.Int32?
+            /// Commits on the upstream and not on the branch; with an upstream only.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/behind`.
+            public var behind: Swift.Int32?
+            /// The checked-out branch; absent on a detached `HEAD`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/branch`.
+            public var branch: Swift.String?
+            /// Tracked files changed (staged or not) or in conflict.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/changed`.
+            public var changed: Swift.Int32
+            /// Relative to the session's folder; empty when the folder itself is the repo.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/dir`.
+            public var dir: Swift.String
+            /// The runner would not read this repo safely; every other field is empty.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/unreadable`.
+            public var unreadable: Swift.Bool
+            /// Files git neither tracks nor ignores.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/untracked`.
+            public var untracked: Swift.Int32
+            /// The branch's upstream, such as `origin/main`; absent when it has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentRepoState/upstream`.
+            public var upstream: Swift.String?
+            /// Creates a new `AgentRepoState`.
+            ///
+            /// - Parameters:
+            ///   - ahead: Commits on the branch and not on its upstream; with an upstream only.
+            ///   - behind: Commits on the upstream and not on the branch; with an upstream only.
+            ///   - branch: The checked-out branch; absent on a detached `HEAD`.
+            ///   - changed: Tracked files changed (staged or not) or in conflict.
+            ///   - dir: Relative to the session's folder; empty when the folder itself is the repo.
+            ///   - unreadable: The runner would not read this repo safely; every other field is empty.
+            ///   - untracked: Files git neither tracks nor ignores.
+            ///   - upstream: The branch's upstream, such as `origin/main`; absent when it has none.
+            public init(
+                ahead: Swift.Int32? = nil,
+                behind: Swift.Int32? = nil,
+                branch: Swift.String? = nil,
+                changed: Swift.Int32,
+                dir: Swift.String,
+                unreadable: Swift.Bool,
+                untracked: Swift.Int32,
+                upstream: Swift.String? = nil
+            ) {
+                self.ahead = ahead
+                self.behind = behind
+                self.branch = branch
+                self.changed = changed
+                self.dir = dir
+                self.unreadable = unreadable
+                self.untracked = untracked
+                self.upstream = upstream
+            }
+            public enum CodingKeys: String, CodingKey {
+                case ahead
+                case behind
+                case branch
+                case changed
+                case dir
+                case unreadable
+                case untracked
+                case upstream
+            }
+        }
+        /// The git repos of a session's folder, by `dir`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AgentRepos`.
+        public struct AgentRepos: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AgentRepos/repos`.
+            public var repos: [Components.Schemas.AgentRepoState]
+            /// Creates a new `AgentRepos`.
+            ///
+            /// - Parameters:
+            ///   - repos:
+            public init(repos: [Components.Schemas.AgentRepoState]) {
+                self.repos = repos
+            }
+            public enum CodingKeys: String, CodingKey {
+                case repos
+            }
+        }
         /// A secret for the session: the broker's secret `name`, delivered under `var`.
         ///
         /// - Remark: Generated from `#/components/schemas/AgentSecret`.

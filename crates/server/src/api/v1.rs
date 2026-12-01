@@ -722,6 +722,7 @@ pub fn router(app: App) -> Router {
             "/api/v1/agent-sessions/{id}/files",
             get(agents::files::list),
         )
+        .route("/api/v1/agent-sessions/{id}/git", get(agents::files::repos))
         .route(
             "/api/v1/agent-sessions/{id}/files/revert",
             post(agents::files::revert),

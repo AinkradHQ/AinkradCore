@@ -437,7 +437,11 @@
 ///    far of the block a session's harness is writing, never stored or replayed; the block's
 ///    `assistant_text`/`thinking` entry at `seq` or later replaces it. `x-event-kinds` lists it. An older
 ///    Core sends none; an older client skips the kind.
-pub const API_MINOR: u32 = 114;
+/// 115: a session's repos (2026-12-01). `GET /agent-sessions/{id}/git` (`listAgentSessionRepos` ->
+///    `AgentRepos {repos: [AgentRepoState {dir, branch?, upstream?, ahead?, behind?, changed, untracked,
+///    unreadable}]}`): each git repo of the session's folder on its runner and where it stands. Asks the runner
+///    (`agent.git`); 409 `unsupported_command` from a runner too old. An older Core 404s the route.
+pub const API_MINOR: u32 = 115;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

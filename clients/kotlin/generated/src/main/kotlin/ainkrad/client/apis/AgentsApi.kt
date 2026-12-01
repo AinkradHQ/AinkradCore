@@ -23,6 +23,7 @@ import ainkrad.client.models.AgentFileWrite
 import ainkrad.client.models.AgentFolderListing
 import ainkrad.client.models.AgentMessage
 import ainkrad.client.models.AgentModeChange
+import ainkrad.client.models.AgentRepos
 import ainkrad.client.models.AgentSession
 import ainkrad.client.models.AgentTitle
 import ainkrad.client.models.AgentTranscript
@@ -418,6 +419,40 @@ import io.ktor.http.ParametersBuilder
             val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/v1/agent-sessions/{id}/files".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+            )
+
+            return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+            ).wrap()
+            }
+
+        /**
+        * GET /api/v1/agent-sessions/{id}/git
+        * 
+        * 
+         * @param id The session&#39;s id, &#x60;as_…&#x60; 
+         * @return AgentRepos
+        */
+            @Suppress("UNCHECKED_CAST")
+        open suspend fun listAgentSessionRepos(id: kotlin.String): HttpResponse<AgentRepos> {
+
+            val localVariableAuthNames = listOf<String>("device_signature")
+
+            val localVariableBody = 
+                    io.ktor.client.utils.EmptyContent
+
+            val localVariableQuery = mutableMapOf<String, List<String>>()
+
+            val localVariableHeaders = mutableMapOf<String, String>()
+
+            val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/v1/agent-sessions/{id}/git".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

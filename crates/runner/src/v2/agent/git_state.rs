@@ -1,0 +1,125 @@
+//! `agent.git`: each repo of a session's folder and where it stands (see the proto's
+//! `git_state`). The folder itself when it is a repo, else every repo directly inside it, by name.
+//! A link is never followed; git runs sealed (`ainkrad_sys::git::status`), off the async threads.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ainkrad_proto::runner::MAX_REPOS;
+use ainkrad_proto::v2::{AgentGit, AgentGitState, ErrorCode, RepoState, StreamError};
+
+use super::{AgentDriver, refuse};
+
+impl AgentDriver {
+    pub async fn git_state(&self, req: AgentGit) -> Result<AgentGitState, StreamError> {
+        let root = self.folder_of(&req.session)?;
+        let repos = tokio::task::spawn_blocking(move || {
+            repos_of(&root)
+                .into_iter()
+                .map(|(dir, work)| read(dir, &work))
+                .collect()
+        })
+        .await
+        .map_err(|_| refuse(ErrorCode::Internal, "the repo read stopped"))?;
+        Ok(AgentGitState {
+            session: req.session,
+            repos,
+        })
+    }
+}
+
+fn is_dir(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// The repos of `root`: itself (`""`), or its child folders holding a `.git` folder, by name, at
+/// most [`MAX_REPOS`].
+fn repos_of(root: &Path) -> Vec<(String, PathBuf)> {
+    if is_dir(&root.join(".git")) {
+        return vec![(String::new(), root.to_path_buf())];
+    }
+    let Ok(rd) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(String, PathBuf)> = rd
+        .filter_map(|e| e.ok())
+        .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+        .filter(|(_, p)| is_dir(p) && is_dir(&p.join(".git")))
+        .collect();
+    found.sort();
+    found.truncate(MAX_REPOS);
+    found
+}
+
+fn read(dir: String, work: &Path) -> RepoState {
+    match ainkrad_sys::git::status(work) {
+        Some(s) => RepoState {
+            dir,
+            branch: s.branch,
+            upstream: s.upstream,
+            ahead: s.ahead,
+            behind: s.behind,
+            changed: s.changed,
+            untracked: s.untracked,
+            unreadable: false,
+        },
+        None => RepoState {
+            dir,
+            unreadable: true,
+            ..RepoState::default()
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::{Command, Stdio};
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["-c", "init.defaultBranch=main"])
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(ok.success(), "git {args:?}");
+    }
+
+    fn repo(at: &Path) {
+        fs::create_dir_all(at).unwrap();
+        fs::write(at.join("a.txt"), "x\n").unwrap();
+        git(at, &["init", "-q"]);
+        git(at, &["add", "."]);
+        git(at, &["commit", "-qm", "x"]);
+    }
+
+    #[test]
+    fn a_project_folder_lists_each_repo_inside_it_and_never_a_link() {
+        let root = std::env::temp_dir().join(format!("ainkrad-git-state-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        repo(&root.join("web"));
+        repo(&root.join("api"));
+        fs::create_dir_all(root.join("notes")).unwrap();
+        std::os::unix::fs::symlink(root.join("api"), root.join("via")).unwrap();
+        fs::write(root.join("web/b.txt"), "new\n").unwrap();
+        let found: Vec<RepoState> = repos_of(&root)
+            .into_iter()
+            .map(|(d, w)| read(d, &w))
+            .collect();
+        let names: Vec<&str> = found.iter().map(|r| r.dir.as_str()).collect();
+        assert_eq!(names, ["api", "web"]);
+        assert_eq!((found[1].untracked, found[1].changed), (1, 0));
+        assert_eq!(found[1].branch.as_deref(), Some("main"));
+        // A folder that is one repo is listed as itself.
+        let one = repos_of(&root.join("web"));
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].0, "");
+        let _ = fs::remove_dir_all(root);
+    }
+}

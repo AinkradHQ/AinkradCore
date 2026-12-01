@@ -154,6 +154,9 @@ pub enum Command {
     /// the Core's vault (2026-11-23, accounts on the Core).
     #[serde(rename = "login.export")]
     LoginExport(super::LoginExport),
+    /// (After every older op.) Each repo of a session's folder and where it stands (2026-12-01).
+    #[serde(rename = "agent.git")]
+    AgentGit(super::AgentGit),
     /// An op from a newer Core: answered `unsupported_command`. Never sent.
     #[serde(other)]
     Unknown,
@@ -227,6 +230,7 @@ impl Command {
             Self::SyncDrop(_) => super::OP_SYNC_DROP,
             Self::GatewayCall(_) => super::OP_GATEWAY_CALL,
             Self::LoginExport(_) => super::OP_LOGIN_EXPORT,
+            Self::AgentGit(_) => super::OP_AGENT_GIT,
             Self::Unknown => "unknown",
         }
     }
@@ -403,6 +407,8 @@ pub enum Reply {
     SyncDrop(super::SyncDropped),
     #[serde(rename = "gateway.call")]
     GatewayCall(super::GatewayCalled),
+    #[serde(rename = "agent.git")]
+    AgentGit(super::AgentGitState),
     /// An op from a newer runner. Never sent.
     #[serde(other)]
     Unknown,

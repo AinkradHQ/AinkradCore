@@ -931,6 +931,85 @@
         ],
         "type": "object"
       },
+      "AgentRepoState": {
+        "description": "One repo of a session's folder and where it stands.",
+        "properties": {
+          "ahead": {
+            "description": "Commits on the branch and not on its upstream; with an upstream only.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "behind": {
+            "description": "Commits on the upstream and not on the branch; with an upstream only.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "branch": {
+            "description": "The checked-out branch; absent on a detached `HEAD`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed": {
+            "description": "Tracked files changed (staged or not) or in conflict.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dir": {
+            "description": "Relative to the session's folder; empty when the folder itself is the repo.",
+            "type": "string"
+          },
+          "unreadable": {
+            "description": "The runner would not read this repo safely; every other field is empty.",
+            "type": "boolean"
+          },
+          "untracked": {
+            "description": "Files git neither tracks nor ignores.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "upstream": {
+            "description": "The branch's upstream, such as `origin/main`; absent when it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dir",
+          "changed",
+          "untracked",
+          "unreadable"
+        ],
+        "type": "object"
+      },
+      "AgentRepos": {
+        "description": "The git repos of a session's folder, by `dir`.",
+        "properties": {
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRepoState"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "repos"
+        ],
+        "type": "object"
+      },
       "AgentSecret": {
         "description": "A secret for the session: the broker's secret `name`, delivered under `var`.",
         "properties": {
@@ -10670,7 +10749,7 @@
       "name": ""
     },
     "title": "Ainkrad Core",
-    "version": "1.114.0"
+    "version": "1.115.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12860,6 +12939,58 @@
           "agents"
         ],
         "x-ainkrad-scope": "agent"
+      }
+    },
+    "/api/v1/agent-sessions/{id}/git": {
+      "get": {
+        "operationId": "listAgentSessionRepos",
+        "parameters": [
+          {
+            "description": "The session's id, `as_…`",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRepos"
+                }
+              }
+            },
+            "description": "Each git repo of the session's folder on its runner, by `dir`: the folder itself (`dir` empty) when it is one repo, else every repo directly inside it (a project session's repos side by side), at most 64. Each has its branch, its upstream and how far ahead and behind it is, and how many tracked files are changed and untracked files are new; `unreadable` when the runner would not read it safely. Read like the transcript. 409 `session_folder_unknown`, `session_folder_gone`, `unsupported_command` (a runner too old), `runner_offline`"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/v1/agent-sessions/{id}/interrupt": {

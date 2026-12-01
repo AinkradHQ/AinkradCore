@@ -62,6 +62,8 @@ src/main/kotlin/ainkrad/client/models/AgentFolderListing.kt
 src/main/kotlin/ainkrad/client/models/AgentMessage.kt
 src/main/kotlin/ainkrad/client/models/AgentModeChange.kt
 src/main/kotlin/ainkrad/client/models/AgentOrder.kt
+src/main/kotlin/ainkrad/client/models/AgentRepoState.kt
+src/main/kotlin/ainkrad/client/models/AgentRepos.kt
 src/main/kotlin/ainkrad/client/models/AgentSecret.kt
 src/main/kotlin/ainkrad/client/models/AgentSession.kt
 src/main/kotlin/ainkrad/client/models/AgentTitle.kt
