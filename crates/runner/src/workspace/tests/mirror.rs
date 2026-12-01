@@ -96,9 +96,11 @@ async fn a_project_checkout_is_cloned_from_the_core_copy_and_cannot_touch_it() {
         .await
         .unwrap();
     assert!(path.join("README.md").is_file());
+    // A project's repo starts on its base branch; the session branch is named at its first change
+    // (`ainkrad_sys::git::adopt`, lazy worktrees).
     assert_eq!(
         git(&path, &["rev-parse", "--abbrev-ref", "HEAD"]).trim(),
-        "ainkrad/s1"
+        "main"
     );
     let seen = seen.lock().unwrap().clone();
     assert!(

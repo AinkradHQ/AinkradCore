@@ -15,6 +15,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+mod work;
+pub use work::*;
+
 /// The repo that holds `rel` (a checked wire path) beneath `root`: its work tree, and `rel` inside
 /// it. The deepest folder on the way with a real `.git` directory wins; no folder on the way may
 /// be a link. `None` when there is none, or it is not safe to read (see the module docs).
@@ -95,7 +98,7 @@ fn repo_own(git: &Path) -> bool {
 }
 
 /// Whether a `.git` dir can be read without git fetching, borrowing or including anything.
-fn repo_clean(git: &Path) -> bool {
+pub(crate) fn repo_clean(git: &Path) -> bool {
     if !repo_own(git) {
         return false;
     }
@@ -181,14 +184,14 @@ pub fn head_blob(root: &Path, rel: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    fn temp(tag: &str) -> PathBuf {
+    pub(super) fn temp(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("ainkrad-sys-git-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
-    fn git(dir: &Path, args: &[&str]) {
+    pub(super) fn git(dir: &Path, args: &[&str]) {
         let ok = Command::new("git")
             .args([
                 "-c",
@@ -209,7 +212,7 @@ mod tests {
         assert!(ok.success(), "git {args:?}");
     }
 
-    fn repo(at: &Path) {
+    pub(super) fn repo(at: &Path) {
         std::fs::create_dir_all(at.join("src")).unwrap();
         std::fs::write(at.join("src/a.txt"), "head text\n").unwrap();
         git(at, &["init", "-q"]);

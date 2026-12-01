@@ -277,6 +277,7 @@ use super::{
         agents::stop_subagent,
         agents::mode,
         agents::files::list,
+        agents::files::repos,
         agents::files::revert,
         agents::files::write,
         agents::rules::list,
@@ -382,12 +383,18 @@ fn merge_modules(spec: &mut Value, modules: &[Arc<dyn Module>]) {
         .flat_map(|(_, item)| item.as_object().into_iter().flatten())
         .filter_map(|(_, op)| op["operationId"].as_str().map(str::to_owned))
         .collect();
+    // The platform's own schemas: a module may never redefine one (that still panics below).
+    let platform: std::collections::HashSet<String> = spec["components"]["schemas"]
+        .as_object()
+        .map(|o| o.keys().cloned().collect())
+        .unwrap_or_default();
     for m in modules {
-        let doc = m.openapi();
+        let mut doc = m.openapi();
         if doc.is_null() {
             continue;
         }
         let id = m.id();
+        rename_clashes(&mut doc, spec, &platform, id);
         for (path, item) in doc["paths"].as_object().into_iter().flatten() {
             assert!(
                 path.starts_with('/') && !path.contains("..") && !path.contains("//"),
@@ -424,6 +431,54 @@ fn merge_modules(spec: &mut Value, modules: &[Arc<dyn Module>]) {
                 "module {id}: schema {name:?} is taken by another definition"
             );
             spec["components"]["schemas"][name] = schema.clone();
+        }
+    }
+}
+
+/// Gives each schema of a module's `doc` whose name another module already uses for a different
+/// definition a name of its own (a platform schema is never renamed: redefining one stays an error), `<Module><Name>` (`LoreHit`), and points the
+/// module's references at it. Without this the merged contract panicked on the first clash, so the
+/// Code Mode catalogue never built and every `ainkrad_search` hung (2026-12-01: Brain, Lore,
+/// Leyline and Design shared seven names).
+fn rename_clashes(
+    doc: &mut Value,
+    spec: &Value,
+    platform: &std::collections::HashSet<String>,
+    id: &str,
+) {
+    let prefix: String = id
+        .split(['-', '_'])
+        .map(|w| w[..1].to_uppercase() + &w[1..])
+        .collect();
+    let renames: Vec<(String, String)> = doc["components"]["schemas"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(name, schema)| {
+            !platform.contains(name.as_str())
+                && spec["components"]["schemas"]
+                    .get(name.as_str())
+                    .is_some_and(|t| t != *schema)
+        })
+        .map(|(name, _)| (name.clone(), format!("{prefix}{name}")))
+        .collect();
+    if renames.is_empty() {
+        return;
+    }
+    let mut text = doc.to_string();
+    for (old, new) in &renames {
+        text = text.replace(
+            &format!("\"#/components/schemas/{old}\""),
+            &format!("\"#/components/schemas/{new}\""),
+        );
+    }
+    *doc = serde_json::from_str(&text).expect("a renamed module contract parses");
+    let schemas = doc["components"]["schemas"]
+        .as_object_mut()
+        .expect("schemas");
+    for (old, new) in renames {
+        if let Some(s) = schemas.remove(&old) {
+            schemas.insert(new, s);
         }
     }
 }

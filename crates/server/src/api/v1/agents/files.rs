@@ -37,7 +37,9 @@ use ainkrad_proto::v2::{
 use std::path::PathBuf;
 use std::sync::Arc;
 
+mod git;
 mod write;
+pub use git::*;
 pub use write::*;
 
 fn unsupported(session_runner_old: &str) -> ApiError {

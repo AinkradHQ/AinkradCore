@@ -69,7 +69,7 @@ async fn the_core_builds_the_workspace_and_a_client_cannot_name_a_mirror() {
     // No repos: no workspace (the runner gives the session its own empty folder), and the request
     // goes past the workspace step to the runner (offline in this fixture), not 409 as before.
     assert!(
-        super::super::agents::project::workspace_for(&fx.app, id)
+        super::super::agents::project::workspace_for(&fx.app, id, None)
             .await
             .unwrap()
             .is_none()
@@ -120,7 +120,7 @@ async fn the_core_builds_the_workspace_and_a_client_cannot_name_a_mirror() {
 
     // One repo is the folder itself; several are `<folder>/<name>`, the primary first.
     let web = add(&fx, id, "web", "https://github.com/acme/web.git", true).await;
-    let w = super::super::agents::project::workspace_for(&fx.app, id)
+    let w = super::super::agents::project::workspace_for(&fx.app, id, None)
         .await
         .unwrap()
         .expect("a project with repos has a workspace");
@@ -130,7 +130,7 @@ async fn the_core_builds_the_workspace_and_a_client_cannot_name_a_mirror() {
     );
     assert!(w["also"].is_null());
     let api = add(&fx, id, "api", "https://github.com/acme/api.git", false).await;
-    let w = super::super::agents::project::workspace_for(&fx.app, id)
+    let w = super::super::agents::project::workspace_for(&fx.app, id, None)
         .await
         .unwrap()
         .expect("a project with repos has a workspace");
@@ -497,4 +497,22 @@ async fn id_with(fx: &Fx, n: usize) -> i64 {
         .await;
     }
     id
+}
+
+#[test]
+fn a_project_sessions_branch_is_named_after_its_task() {
+    use super::super::agents::project::branch_for;
+    let r = "x7k2abcdef12";
+    assert_eq!(
+        branch_for(Some("Fix the login redirect!"), r),
+        "ainkrad/fix-the-login-redirect-x7k2"
+    );
+    assert_eq!(branch_for(None, r), "ainkrad/x7k2abcdef");
+    assert_eq!(branch_for(Some("  ¿¿ "), r), "ainkrad/x7k2abcdef");
+    let long = branch_for(
+        Some("one two three four five six seven eight nine ten eleven"),
+        r,
+    );
+    assert!(long.len() <= "ainkrad/".len() + 40 + 5, "{long}");
+    assert!(ainkrad_proto::runner::branch_name_ok(&long));
 }

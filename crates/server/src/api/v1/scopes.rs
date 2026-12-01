@@ -399,6 +399,7 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
     // A session's folder (E14): the listing is read like the transcript; a revert and a write
     // change files on the runner.
     ("GET", "/api/v1/agent-sessions/{id}/files", "agent"),
+    ("GET", "/api/v1/agent-sessions/{id}/git", "agent"),
     ("POST", "/api/v1/agent-sessions/{id}/files/revert", "agent"),
     ("POST", "/api/v1/agent-sessions/{id}/files/write", "agent"),
     // "Always for this project" rules (E14).

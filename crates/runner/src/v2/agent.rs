@@ -44,6 +44,7 @@ use crate::{Answer, Control, Executor, Job, Report};
 
 mod attach;
 mod files;
+mod git_state;
 pub mod secrets;
 use secrets::{Delivered, Redeem};
 mod docs;
@@ -336,6 +337,10 @@ struct Meta {
     /// The folder its harness works in (`AgentEvents::folder`), from its latest start.
     #[serde(default)]
     folder: Option<String>,
+    /// A project session's branch, named in each of its repos only once that repo has work
+    /// (`git_state::adopt_all`, lazy worktrees); `None` for any other session.
+    #[serde(default)]
+    work_branch: Option<String>,
 }
 
 struct Live {
@@ -530,6 +535,7 @@ impl AgentDriver {
                     &ainkrad_proto::v2::OP_AGENT_FILES,
                     &ainkrad_proto::v2::OP_AGENT_REVERT,
                     &ainkrad_proto::v2::OP_AGENT_WRITE,
+                    &ainkrad_proto::v2::OP_AGENT_GIT,
                     &ainkrad_proto::v2::CAP_EFFORT,
                 ])
                 .chain(
@@ -733,6 +739,7 @@ impl AgentDriver {
                 gw_acked: 0,
                 plan_limit: None,
                 folder: None,
+                work_branch: None,
             },
             run,
             entries: VecDeque::new(),
@@ -939,6 +946,10 @@ impl AgentDriver {
         }
         let entry = json!({"type": "started", "harness": req.harness, "resumed": resumed,
                            "sandbox": self.sandbox.name()});
+        // A project's repos start on their base branch; this is the one their work moves to.
+        let work_branch = (req.workspace.as_ref())
+            .filter(|w| w.mirror.is_some())
+            .map(|w| w.branch.clone());
         // A path that is not UTF-8 is not reported rather than reported mangled.
         let folder = (self.harness.work_dir(&job))
             .and_then(|p| p.to_str().map(str::to_owned))
@@ -950,6 +961,9 @@ impl AgentDriver {
             }
             if folder.is_some() {
                 live.meta.folder = folder;
+            }
+            if work_branch.is_some() {
+                live.meta.work_branch = work_branch;
             }
             push(cfg, s, live, entry);
         });
@@ -1093,6 +1107,8 @@ impl AgentDriver {
                         (Some("waiting"), AgentState::Running) => {
                             live.meta.state = AgentState::Waiting;
                             save_meta(cfg, s, &live.meta);
+                            // The turn is over: each repo it changed moves onto the session's branch.
+                            git_state::adopt_later(&live.meta);
                         }
                         (Some("user_message"), AgentState::Waiting) => {
                             live.meta.state = AgentState::Running;

@@ -30,7 +30,7 @@ const READ_CAP: usize = 20_000;
 
 impl AgentDriver {
     /// The session's folder, as this runner recorded it: canonical, and a real directory.
-    fn folder_of(&self, session: &str) -> Result<PathBuf, StreamError> {
+    pub(super) fn folder_of(&self, session: &str) -> Result<PathBuf, StreamError> {
         let bad = |why: &str| refuse(ErrorCode::InvalidArgs, why);
         if !valid_session(session) {
             return Err(bad("a session as_…"));

@@ -33,6 +33,7 @@ pub(in crate::api::v1) fn no_mirror(workspace: Option<&Value>) -> Result<(), Api
 pub(in crate::api::v1) async fn workspace_for(
     app: &App,
     project: i64,
+    named: Option<&str>,
 ) -> Result<Option<Value>, ApiError> {
     let mut conn = app.pool.acquire().await?;
     let p = projects::get(&mut conn, project).await?;
@@ -45,10 +46,7 @@ pub(in crate::api::v1) async fn workspace_for(
             "the project is archived",
         ));
     }
-    let branch = format!(
-        "ainkrad/{}",
-        crate::auth::crypto::random_id("").to_lowercase()[..10].to_owned()
-    );
+    let branch = branch_for(named, &crate::auth::crypto::random_id("").to_lowercase());
     let mut all = repos.into_iter().map(|r| Workspace {
         repo: r.remote_url,
         base: r.default_branch,
@@ -66,6 +64,31 @@ pub(in crate::api::v1) async fn workspace_for(
     Ok(Some(
         serde_json::to_value(first).expect("a workspace serializes"),
     ))
+}
+
+/// The session branch: `ainkrad/<words of named>-<4 random>` (lowercase letters, digits and `-`, at
+/// most 40 of them), or `ainkrad/<10 random>` when `named` has none. `random` is lowercase
+/// `[a-z0-9]`, at least 10 long.
+pub(in crate::api::v1) fn branch_for(named: Option<&str>, random: &str) -> String {
+    let mut slug = String::new();
+    for w in named
+        .unwrap_or_default()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+    {
+        let w = w.to_ascii_lowercase();
+        if slug.len() + w.len() + 1 > 40 {
+            break;
+        }
+        if !slug.is_empty() {
+            slug.push('-');
+        }
+        slug.push_str(&w);
+    }
+    match slug.is_empty() {
+        true => format!("ainkrad/{}", &random[..10]),
+        false => format!("ainkrad/{slug}-{}", &random[..4]),
+    }
 }
 
 /// Ties the new, not yet started session `s` to `project`, then lets the modules act for it (the

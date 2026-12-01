@@ -119,6 +119,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /api/v1/agent-sessions/{id}/files/write`.
     /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/files/write/post(writeAgentFile)`.
     func writeAgentFile(_ input: Operations.WriteAgentFile.Input) async throws -> Operations.WriteAgentFile.Output
+    /// - Remark: HTTP `GET /api/v1/agent-sessions/{id}/git`.
+    /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/git/get(listAgentSessionRepos)`.
+    func listAgentSessionRepos(_ input: Operations.ListAgentSessionRepos.Input) async throws -> Operations.ListAgentSessionRepos.Output
     /// - Remark: HTTP `POST /api/v1/agent-sessions/{id}/interrupt`.
     /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/interrupt/post(interruptAgentSession)`.
     func interruptAgentSession(_ input: Operations.InterruptAgentSession.Input) async throws -> Operations.InterruptAgentSession.Output
@@ -1251,6 +1254,17 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// - Remark: HTTP `GET /api/v1/agent-sessions/{id}/git`.
+    /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/git/get(listAgentSessionRepos)`.
+    public func listAgentSessionRepos(
+        path: Operations.ListAgentSessionRepos.Input.Path,
+        headers: Operations.ListAgentSessionRepos.Input.Headers = .init()
+    ) async throws -> Operations.ListAgentSessionRepos.Output {
+        try await listAgentSessionRepos(Operations.ListAgentSessionRepos.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// - Remark: HTTP `POST /api/v1/agent-sessions/{id}/interrupt`.

@@ -25,6 +25,7 @@ import kotlinx.serialization.Contextual
  * A session to start. No `Debug`: the prompt is the caller's.
  *
  * @param agent An opaque agent id (1 to 64 of `[A-Za-z0-9._:-]`): its bound chain, else the user's default chain, serves the session. Needs `admin`. With no chain either way the session runs as a plain one and names its harness.
+ * @param branchName With `project_id`: what the session's branch is named after, such as its task (\"Fix the login redirect\"). The Core makes it `ainkrad/fix-the-login-redirect-x7k2` (lowercase words, at most 40 letters, and a short random end so two sessions never share one). Absent or with no letters, the branch is `ainkrad/<random>`. Ignored without `project_id`.
  * @param chain A fallback chain's id: the session draws its account from it, one at a time. Needs `admin`. It must not come with a harness, a model or an `acct.*` secret.
  * @param connectionAccess Capability names the session may call through its connections (`read_repo`, `issues_write`, `read_issues`, ...; see `listConnectionKinds`). Needs `admin`. Absent: the default, read-class capabilities only (write is an explicit grant); an agent's session with none has no connection tools. An empty list is refused (400 `empty_allowlist`), and so are operation names and `*` (400).
  * @param effort How hard the harness thinks: `low`, `medium`, `high` or `max`. Claude (its `--effort`) and Codex (`model_reasoning_effort`) take it; 400 `effort_unsupported` for another harness, 409 `unsupported_command` for a runner too old for it. Absent: the harness's own default.
@@ -46,6 +47,10 @@ data class NewAgentSession (
     /* An opaque agent id (1 to 64 of `[A-Za-z0-9._:-]`): its bound chain, else the user's default chain, serves the session. Needs `admin`. With no chain either way the session runs as a plain one and names its harness. */
     @SerialName(value = "agent")
     val agent: kotlin.String? = null,
+
+    /* With `project_id`: what the session's branch is named after, such as its task (\"Fix the login redirect\"). The Core makes it `ainkrad/fix-the-login-redirect-x7k2` (lowercase words, at most 40 letters, and a short random end so two sessions never share one). Absent or with no letters, the branch is `ainkrad/<random>`. Ignored without `project_id`. */
+    @SerialName(value = "branch_name")
+    val branchName: kotlin.String? = null,
 
     /* A fallback chain's id: the session draws its account from it, one at a time. Needs `admin`. It must not come with a harness, a model or an `acct.*` secret. */
     @SerialName(value = "chain")

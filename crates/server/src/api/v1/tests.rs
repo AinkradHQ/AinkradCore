@@ -135,6 +135,7 @@ mod projects_api;
 mod projects_github;
 mod providers;
 mod push;
+mod query_names;
 mod repos_add_load;
 mod retire_limits;
 mod revocation;

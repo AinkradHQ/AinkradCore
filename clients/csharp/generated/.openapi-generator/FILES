@@ -70,6 +70,8 @@ src/Ainkrad.Client/Model/AgentFolderListing.cs
 src/Ainkrad.Client/Model/AgentMessage.cs
 src/Ainkrad.Client/Model/AgentModeChange.cs
 src/Ainkrad.Client/Model/AgentOrder.cs
+src/Ainkrad.Client/Model/AgentRepoState.cs
+src/Ainkrad.Client/Model/AgentRepos.cs
 src/Ainkrad.Client/Model/AgentSecret.cs
 src/Ainkrad.Client/Model/AgentSession.cs
 src/Ainkrad.Client/Model/AgentTitle.cs

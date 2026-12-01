@@ -170,11 +170,16 @@ impl Workspaces {
                     .await?;
             }
             // Only fresh, runner-created config is read. Never run git here after handoff.
-            self.git(
-                &path,
-                &["checkout", "--no-recurse-submodules", "-B", &r.branch],
-            )
-            .await?;
+            // A project's repo (cloned from the Core's copy) starts on its base branch: the
+            // session's branch is named only once it changes something there (`git::adopt`, lazy
+            // worktrees, 2026-12-01). Any other checkout is on its branch at once.
+            let on = if r.mirror.is_some() {
+                &r.reference
+            } else {
+                &r.branch
+            };
+            self.git(&path, &["checkout", "--no-recurse-submodules", "-B", on])
+                .await?;
         }
         Ok(())
     }

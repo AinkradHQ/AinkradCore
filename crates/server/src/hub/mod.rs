@@ -761,8 +761,9 @@ impl Hub {
         })
     }
 
-    /// The non-code agent reads: transcript reads and a session's folder listing (`agent.files`:
-    /// names and sizes inside the session's own folder, read like the transcript). They need no
+    /// The non-code agent reads: transcript reads, a session's folder listing (`agent.files`:
+    /// names and sizes inside the session's own folder, read like the transcript) and its repos'
+    /// branches and change counts (`agent.git`). They need no
     /// elevation, but are still restricted to these ops and cannot be smuggled through plain dispatch.
     pub fn dispatch_agent_read(
         self: &Arc<Self>,
@@ -771,11 +772,14 @@ impl Hub {
     ) -> Result<Dispatched, StreamError> {
         if !matches!(
             command.op(),
-            OP_AGENT_READ | ainkrad_proto::v2::OP_AGENT_TOOLS | ainkrad_proto::v2::OP_AGENT_FILES
+            OP_AGENT_READ
+                | ainkrad_proto::v2::OP_AGENT_TOOLS
+                | ainkrad_proto::v2::OP_AGENT_FILES
+                | ainkrad_proto::v2::OP_AGENT_GIT
         ) {
             return Err(err(
                 ErrorCode::InvalidArgs,
-                "only agent.read, agent.tools and agent.files use the read path",
+                "only agent.read, agent.tools, agent.files and agent.git use the read path",
             ));
         }
         self.send_command(runner, command)

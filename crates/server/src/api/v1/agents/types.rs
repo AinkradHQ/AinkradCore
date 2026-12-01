@@ -70,6 +70,33 @@ pub struct AgentFolderEntry {
     pub size: Option<u64>,
 }
 
+/// The git repos of a session's folder, by `dir`.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct AgentRepos {
+    pub repos: Vec<AgentRepoState>,
+}
+
+/// One repo of a session's folder and where it stands.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct AgentRepoState {
+    /// Relative to the session's folder; empty when the folder itself is the repo.
+    pub dir: String,
+    /// The checked-out branch; absent on a detached `HEAD`.
+    pub branch: Option<String>,
+    /// The branch's upstream, such as `origin/main`; absent when it has none.
+    pub upstream: Option<String>,
+    /// Commits on the branch and not on its upstream; with an upstream only.
+    pub ahead: Option<u32>,
+    /// Commits on the upstream and not on the branch; with an upstream only.
+    pub behind: Option<u32>,
+    /// Tracked files changed (staged or not) or in conflict.
+    pub changed: u32,
+    /// Files git neither tracks nor ignores.
+    pub untracked: u32,
+    /// The runner would not read this repo safely; every other field is empty.
+    pub unreadable: bool,
+}
+
 #[derive(Debug, Default, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct FolderQuery {
@@ -270,6 +297,12 @@ pub struct NewAgentSession {
     /// `project_archived`, 400 when the caller names a mirror in
     /// `workspace`: only the Core sets one.
     pub project_id: Option<i64>,
+    /// With `project_id`: what the session's branch is named after, such as its task ("Fix the login
+    /// redirect"). The Core makes it `ainkrad/fix-the-login-redirect-x7k2` (lowercase words, at most 40
+    /// letters, and a short random end so two sessions never share one). Absent or with no letters,
+    /// the branch is `ainkrad/<random>`. Ignored without `project_id`.
+    #[serde(default)]
+    pub branch_name: Option<String>,
     /// `{"mode": "ask" | "accept_edits" | "sandboxed", "allow": […]}`; default `ask`.
     #[schema(value_type = Option<Object>)]
     pub policy: Option<Value>,
