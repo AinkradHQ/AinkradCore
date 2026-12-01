@@ -42,7 +42,9 @@ jobs:
       - run: rustup show
       - if: runner.os == 'macOS'
         run: brew install openssl@3
+      # Code Mode (`ainkrad_run`) ships on every runner from 0.10.19 (Ahmed, 2026-12-01).
       - run: scripts/release/build.sh ${{ matrix.target }} dist/.build a
+        env: { RUNNER_FEATURES: quickjs }
       - uses: actions/upload-artifact@v4
         with:
           name: build-${{ matrix.target }}
