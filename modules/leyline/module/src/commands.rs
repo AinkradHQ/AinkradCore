@@ -497,10 +497,7 @@ pub struct RunHost {
     pub reason: Option<String>,
 }
 
-/// Named `CommandRunView` in the contract: Lore's import has a `RunView` of its own, and two modules may not share a
-/// schema name (the merged catalogue panicked on it, so every `ainkrad_search` hung; 2026-12-01).
 #[derive(Serialize, ToSchema)]
-#[schema(as = CommandRunView)]
 pub struct RunView {
     pub id: String,
     pub command_id: Option<String>,

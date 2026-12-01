@@ -599,7 +599,3 @@ modules/lore/api/openapi.core.json: removed /paths//api/v1/accounts/{id}/limits/
 
 # Accounts on the Core (API 103): the new `login.export` runner op sits before the `#[serde(other)]` catch-all, which moves
 # down one; no variant is removed, only the position shifts. Delete once the baseline carries the op.
-
-# 2026-12-01: Leyline's run schema is renamed CommandRunView (Lore has a RunView of its own and the merged
-# catalogue panicked on the clash, so every ainkrad_search hung). The wire shape is unchanged; no client names it.
-modules/leyline/api/openapi.core.json: removed /components/schemas/RunView

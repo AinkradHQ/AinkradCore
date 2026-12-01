@@ -182,6 +182,44 @@ pub fn head_blob(root: &Path, rel: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    pub(super) fn temp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ainkrad-sys-git-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    pub(super) fn git(dir: &Path, args: &[&str]) {
+        let ok = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "init.defaultBranch=main",
+            ])
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(ok.success(), "git {args:?}");
+    }
+
+    pub(super) fn repo(at: &Path) {
+        std::fs::create_dir_all(at.join("src")).unwrap();
+        std::fs::write(at.join("src/a.txt"), "head text\n").unwrap();
+        git(at, &["init", "-q"]);
+        git(at, &["add", "."]);
+        git(at, &["commit", "-qm", "x"]);
+    }
+
     #[test]
     fn the_head_copy_comes_from_the_repo_that_holds_the_file() {
         let root = temp("ok");

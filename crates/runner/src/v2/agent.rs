@@ -739,6 +739,7 @@ impl AgentDriver {
                 gw_acked: 0,
                 plan_limit: None,
                 folder: None,
+                work_branch: None,
             },
             run,
             entries: VecDeque::new(),
