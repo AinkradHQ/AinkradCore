@@ -5511,6 +5511,13 @@ export interface components {
              */
             agent?: string | null;
             /**
+             * @description With `project_id`: what the session's branch is named after, such as its task ("Fix the login
+             *     redirect"). The Core makes it `ainkrad/fix-the-login-redirect-x7k2` (lowercase words, at most 40
+             *     letters, and a short random end so two sessions never share one). Absent or with no letters,
+             *     the branch is `ainkrad/<random>`. Ignored without `project_id`.
+             */
+            branch_name?: string | null;
+            /**
              * Format: int64
              * @description A fallback chain's id: the session draws its account from it, one at a time. Needs
              *     `admin`. It must not come with a harness, a model or an `acct.*` secret.

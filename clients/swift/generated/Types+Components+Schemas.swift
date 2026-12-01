@@ -7187,6 +7187,13 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/NewAgentSession/agent`.
             public var agent: Swift.String?
+            /// With `project_id`: what the session's branch is named after, such as its task ("Fix the login
+            /// redirect"). The Core makes it `ainkrad/fix-the-login-redirect-x7k2` (lowercase words, at most 40
+            /// letters, and a short random end so two sessions never share one). Absent or with no letters,
+            /// the branch is `ainkrad/<random>`. Ignored without `project_id`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NewAgentSession/branch_name`.
+            public var branchName: Swift.String?
             /// A fallback chain's id: the session draws its account from it, one at a time. Needs
             /// `admin`. It must not come with a harness, a model or an `acct.*` secret.
             ///
@@ -7271,6 +7278,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - agent: An opaque agent id (1 to 64 of `[A-Za-z0-9._:-]`): its bound chain, else the user's
+            ///   - branchName: With `project_id`: what the session's branch is named after, such as its task ("Fix the login
             ///   - chain: A fallback chain's id: the session draws its account from it, one at a time. Needs
             ///   - connectionAccess: Capability names the session may call through its connections (`read_repo`,
             ///   - effort: How hard the harness thinks: `low`, `medium`, `high` or `max`. Claude (its `--effort`) and
@@ -7286,6 +7294,7 @@ extension Components {
             ///   - workspace: The repo and worktree to work in (`{"repo_url", "base_branch", "branch", …}`); absent, a
             public init(
                 agent: Swift.String? = nil,
+                branchName: Swift.String? = nil,
                 chain: Swift.Int64? = nil,
                 connectionAccess: [Swift.String]? = nil,
                 effort: Swift.String? = nil,
@@ -7301,6 +7310,7 @@ extension Components {
                 workspace: OpenAPIRuntime.OpenAPIObjectContainer? = nil
             ) {
                 self.agent = agent
+                self.branchName = branchName
                 self.chain = chain
                 self.connectionAccess = connectionAccess
                 self.effort = effort
@@ -7317,6 +7327,7 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case agent
+                case branchName = "branch_name"
                 case chain
                 case connectionAccess = "connection_access"
                 case effort

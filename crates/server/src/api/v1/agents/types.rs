@@ -297,6 +297,12 @@ pub struct NewAgentSession {
     /// `project_archived`, 400 when the caller names a mirror in
     /// `workspace`: only the Core sets one.
     pub project_id: Option<i64>,
+    /// With `project_id`: what the session's branch is named after, such as its task ("Fix the login
+    /// redirect"). The Core makes it `ainkrad/fix-the-login-redirect-x7k2` (lowercase words, at most 40
+    /// letters, and a short random end so two sessions never share one). Absent or with no letters,
+    /// the branch is `ainkrad/<random>`. Ignored without `project_id`.
+    #[serde(default)]
+    pub branch_name: Option<String>,
     /// `{"mode": "ask" | "accept_edits" | "sandboxed", "allow": […]}`; default `ask`.
     #[schema(value_type = Option<Object>)]
     pub policy: Option<Value>,

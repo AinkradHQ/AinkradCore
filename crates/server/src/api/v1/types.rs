@@ -440,7 +440,9 @@
 /// 115: a session's repos (2026-12-01). `GET /agent-sessions/{id}/git` (`listAgentSessionRepos` ->
 ///    `AgentRepos {repos: [AgentRepoState {dir, branch?, upstream?, ahead?, behind?, changed, untracked,
 ///    unreadable}]}`): each git repo of the session's folder on its runner and where it stands. Asks the runner
-///    (`agent.git`); 409 `unsupported_command` from a runner too old. An older Core 404s the route.
+///    (`agent.git`); 409 `unsupported_command` from a runner too old. An older Core 404s the route. Also
+///    `branch_name` on `NewAgentSession`: with `project_id`, the session branch is named after it
+///    (`ainkrad/<words>-<4 random>`); an older Core ignores it and names the branch at random.
 pub const API_MINOR: u32 = 115;
 
 use serde::{Deserialize, Serialize};

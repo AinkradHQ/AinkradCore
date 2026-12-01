@@ -70,7 +70,7 @@ pub async fn enrol_local(db: &Path, out: &Path, url: &str) -> Result_ {
         &pool,
         &gov::NewPairing {
             kind: "runner",
-            name: "This Core (built-in)",
+            name: "Core Server",
             scopes: &scopes,
             created_by: None,
             bootstrap: false,
