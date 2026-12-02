@@ -536,6 +536,27 @@ pub struct AiRecords {
     pub records: Vec<AiRecord>,
     /// Visible rooms that were closed and so not read.
     pub rooms_closed: usize,
+    /// When `records` is empty, why: no room this session may see, its rooms closed, or rooms
+    /// with nothing of these kinds yet. An empty list alone read as "the project has nothing"
+    /// (2026-12-02).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why_empty: Option<String>,
+}
+
+/// Why a list came back empty, from how many rooms were visible and how many were closed.
+fn why_empty(visible: usize, closed: usize) -> String {
+    match (visible, closed) {
+        (0, _) => "This AI session sees no Brain room: it is not in a project with a linked room, \
+                   and no room is shared with it."
+            .to_owned(),
+        (v, c) if c == v => format!(
+            "The {c} Brain room(s) this AI session may see are closed, so none was read: open \
+             them in the Brain."
+        ),
+        _ => {
+            "The Brain rooms this AI session may see hold no records of these kinds yet.".to_owned()
+        }
+    }
 }
 
 /// Memory records of `kinds`, newest first, across the rooms the call reads.
@@ -550,6 +571,7 @@ async fn list(
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let named = q.room.is_some();
     let (rooms, _) = scope(app, &session, q.room.as_deref()).await?;
+    let visible = rooms.len();
     let (open, closed) = open_all(app, b, rooms, named).await?;
     let marks = vec!["?"; kinds.len()].join(",");
     let sql = format!(
@@ -584,9 +606,11 @@ async fn list(
         all.iter().map(|(_, r)| (r.room.as_str(), r.id.as_str())),
     )
     .await?;
+    let why = all.is_empty().then(|| why_empty(visible, closed));
     Ok(Json(AiRecords {
         records: all.into_iter().map(|(_, r)| r).collect(),
         rooms_closed: closed,
+        why_empty: why,
     }))
 }
 
@@ -694,4 +718,16 @@ pub(crate) async fn evidence(
         truncated,
         compacted,
     }))
+}
+
+#[cfg(test)]
+mod why_empty_tests {
+    use super::why_empty;
+
+    #[test]
+    fn an_empty_list_says_whether_no_room_was_visible_all_were_closed_or_they_hold_nothing() {
+        assert!(why_empty(0, 0).contains("sees no Brain room"));
+        assert!(why_empty(2, 2).contains("2 Brain room(s)"));
+        assert!(why_empty(2, 1).contains("hold no records"));
+    }
 }

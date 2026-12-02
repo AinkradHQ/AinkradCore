@@ -123,18 +123,19 @@ pub fn install_bin(
 pub const NOTE: &str = "\n\n## Ainkrad Code Mode\n\n\
 For anything about Ainkrad itself (AI sessions, audit, health and more), call `ainkrad_search` \
 first with a few words: it returns typed definitions such as \
-`ainkrad.agents.listAgentSessions(args: { limit?: number }): ...`. Then do the whole task in ONE \
+`ainkrad.agent_sessions.listAgentSessions(args: { limit?: number }): AgentSession[]`. Read the \
+return type it gives and use that shape: a list comes back as an array, not `{ items }`. Then do the whole task in ONE \
 `ainkrad_run` call: a short JavaScript body that calls those operations (synchronous, no `await`), \
 keeps what it needs in variables, and `return`s only the small answer you want. Example:\n\n\
-```js\nconst l = ainkrad.agents.listAgentSessions({ limit: 20 });\n\
-return l.items.filter(s => s.state === 'running').map(s => s.id);\n```\n\n\
+```js\nconst l = ainkrad.agent_sessions.listAgentSessions({ limit: 20 });\n\
+return l.filter(s => s.state === 'running').map(s => s.id);\n```\n\n\
 A refused call throws an Error with a `code`; `try/catch` it. A risky operation waits for a person \
 to approve it; a denial throws `ainkrad.ApprovalError` (`code` `approval_denied` or \
 `approval_timeout`). A write takes options as a second argument: `{ key: 'k1' }` makes it run at \
 most once per key, `{ repeat: true }` runs it again. There is no network, file or process \
-access in a script, and it has a time and call budget. Use `console.log` sparingly. From a shell, \
-`ainkrad search <words>`, `ainkrad schema <op>` and `ainkrad <group> <op> --json '{...}'` do the same, \
-with JSON in and out.\n";
+access in a script, and it has a time and call budget. A read whose answer is too large is refused \
+(`result_too_large`): ask for less. Use `console.log` sparingly. From a shell, \
+`ainkrad search <words>` and `ainkrad <group> <op> --json '{...}'` do the same, with JSON in and out.\n";
 
 /// `value` as JSON text of at most `max` bytes: past it, a marker with the full size replaces the tail.
 pub fn cap(text: &str, max: usize) -> String {

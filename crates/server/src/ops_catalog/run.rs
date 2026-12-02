@@ -434,6 +434,21 @@ async fn send(app: &App, op: &Op, req: &Req<'_>, lim: &Limits, method: &Method) 
     };
     let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     if status.is_success() {
+        // A read over the cap is refused, not reshaped: a `{truncated, preview}` in place of the
+        // operation's own result broke scripts that read its fields (`.map` of undefined,
+        // 2026-12-02). A write did happen, so its result is still marked rather than refused.
+        if op.risk == Risk::Read
+            && let Some(size) = over(&body, lim.max_result)
+        {
+            return fail(
+                "result_too_large",
+                &format!(
+                    "the result is {size} bytes, over the {} byte limit: ask for less (a smaller \
+                     limit, a filter, or one item)",
+                    lim.max_result
+                ),
+            );
+        }
         return Done {
             op: Some((op.id.clone(), op.risk)),
             outcome: Ok(cap(body, lim.max_result)),
@@ -469,6 +484,12 @@ fn refusal(status: StatusCode, body: &Value) -> (&'static str, String) {
     )
 }
 
+/// The size of `v`'s JSON text when it is over `max`.
+fn over(v: &Value, max: usize) -> Option<usize> {
+    let size = v.to_string().len();
+    (size > max).then_some(size)
+}
+
 /// `v` as is, or a marker with the full size and a prefix when its JSON text is over `max`.
 pub(super) fn cap(v: Value, max: usize) -> Value {
     let text = v.to_string();
@@ -496,6 +517,11 @@ mod tests {
         assert!(cut.to_string().len() <= 2_048);
         let small = json!({"a": 1});
         assert_eq!(cap(small.clone(), 1_024), small);
+        assert_eq!(over(&small, 1_024), None);
+        assert_eq!(
+            over(&json!({"text": "x".repeat(2_000)}), 1_024),
+            Some(2_011)
+        );
     }
 
     /// A module with `POST /a` both self-approved and needing the unlock, and `POST /b`
