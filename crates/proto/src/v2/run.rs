@@ -282,8 +282,9 @@ impl RunStart {
         if !(16..=32768).contains(&l.pids) {
             return bad("limits.pids", "16 to 32768");
         }
-        if self.checkouts.len() > 16 {
-            return bad("checkouts", "at most 16");
+        // A run may check out every repo a project holds (the Ainkrad project has 22).
+        if self.checkouts.len() > crate::runner::MAX_REPOS {
+            return bad("checkouts", "too many repositories");
         }
         for (i, c) in self.checkouts.iter().enumerate() {
             let dir_ok = match &c.from_core {
@@ -473,14 +474,20 @@ mod tests {
         let mut s = start(serde_json::json!({"services": {"a": {"image": "x"}}}));
         s.checkouts.push(s.checkouts[0].clone());
         assert!(s.problem().unwrap().contains("one checkout per repo"));
-        s.checkouts = (0..17)
-            .map(|i| RunCheckout {
-                repo: format!("r{i}"),
-                dir: "/w".into(),
-                from_core: None,
-            })
-            .collect();
-        assert!(s.problem().unwrap().contains("at most 16"));
+        let n = |n: usize| -> Vec<RunCheckout> {
+            (0..n)
+                .map(|i| RunCheckout {
+                    repo: format!("r{i}"),
+                    dir: "/w".into(),
+                    from_core: None,
+                })
+                .collect()
+        };
+        // A 22-repo project's run passes; past the cap it is refused.
+        s.checkouts = n(22);
+        assert!(s.problem().is_none_or(|p| !p.contains("too many")));
+        s.checkouts = n(crate::runner::MAX_REPOS + 1);
+        assert!(s.problem().unwrap().contains("too many repositories"));
     }
 
     #[test]

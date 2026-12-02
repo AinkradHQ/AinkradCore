@@ -80,7 +80,11 @@ pub(super) fn text(
         out += " The Ainkrad tools (the Brain and connections) are not available on this runner.";
     }
     if memory_loaded {
-        out += " The project's memory loaded at start follows.";
+        // It may be only the person's own card: the project's memory comes with it only when the
+        // project's room is linked and open (the review found it claimed otherwise, 2026-12-02).
+        out += " What the Brain gave at start follows: the person's own notes, and the project's \
+                memory when its room is open. If no project memory is in it, ask the Brain with \
+                `brainAiProjectState` and read `why_empty` when it returns nothing.";
     } else {
         out += " No project memory was loaded at start.";
     }
@@ -116,7 +120,7 @@ mod tests {
         assert!(t.contains("`web/`, `api/`, `docs/`"), "{t}");
         assert!(t.contains("`ainkrad/abc`"), "{t}");
         assert!(t.contains("brainAiContext"), "{t}");
-        assert!(t.contains("memory loaded at start follows"), "{t}");
+        assert!(t.contains("What the Brain gave at start follows"), "{t}");
 
         let one = text("Shop", Some(&repo("web")), false, false);
         assert!(one.contains("repository is the current folder"), "{one}");
