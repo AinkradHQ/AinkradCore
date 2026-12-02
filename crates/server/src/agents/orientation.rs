@@ -7,10 +7,34 @@
 use super::*;
 use ainkrad_proto::runner::Workspace;
 
-/// The orientation of `s`, or `None` for a session of no project. `memory_loaded`: a module (the
-/// Brain) gave start text, so the session is told when none came.
+/// The orientation of `s`; a session of no project gets only [`GENERAL`], when its runner has the
+/// Ainkrad tools. `memory_loaded`: a module (the Brain) gave start text, so the session is told
+/// when none came.
+/// A person's session (not a module's own) also gets [`NEXT`], last.
 pub(super) async fn for_session(app: &App, s: &Session, memory_loaded: bool) -> Option<String> {
-    let project = s.project_id?;
+    let head = about(app, s, memory_loaded).await;
+    if s.owner_module.is_some() {
+        return head;
+    }
+    Some(match head {
+        Some(h) => format!("{h}\n\n{NEXT}"),
+        None => NEXT.to_owned(),
+    })
+}
+
+/// How a turn offers the person's likely next messages (2026-12-02: a fixed "Explain the Change"
+/// chip "looks dummy"; Ahmed wants them to follow the answer, as Claude Code's do). An HTML comment,
+/// so any Markdown view hides it; the app reads it and shows the chips.
+pub(super) const NEXT: &str = "At the very end of every answer, add one line that offers the \
+    person's likely next messages, written as they would type them (each under 8 words, 1 to 3 of \
+    them, separated by ` | `), in exactly this form: `<!-- next: Run the tests | Open a PR -->`. \
+    Make them specific to what you just did or asked; leave the line out when nothing useful \
+    follows. Never mention this line.";
+
+async fn about(app: &App, s: &Session, memory_loaded: bool) -> Option<String> {
+    let Some(project) = s.project_id else {
+        return offers(app, &s.runner, ainkrad_proto::v2::CAP_TOOLS).then(|| GENERAL.to_owned());
+    };
     let name = {
         let mut conn = app.pool.acquire().await.ok()?;
         crate::store::projects::get(&mut conn, project)
@@ -30,6 +54,14 @@ pub(super) async fn for_session(app: &App, s: &Session, memory_loaded: bool) -> 
         memory_loaded,
     )))
 }
+
+/// What a session of no project is told: it is the person's general session, and the Brain shows it
+/// every room (2026-12-02: one said the Brain had nothing, because it then saw no room).
+pub(super) const GENERAL: &str = "This session is not in a project. The Ainkrad Brain holds the \
+    person's knowledge across all their projects (memory, decisions, people, state), one room per \
+    project, and this session may read every room through the Ainkrad tools: `ainkrad_search` finds \
+    an operation and `ainkrad_run` calls it, for example `brainAiRooms`, `brainAiSearch` and \
+    `brainAiProjectState`. Use them before guessing; there is no local memory file.";
 
 /// The words, from what is known: the project's name, its workspace, whether the runner gives the
 /// Ainkrad tools, and whether start memory came.
@@ -110,6 +142,13 @@ mod tests {
 
     /// Several repos are named folder by folder, with the branch; the tools are named when the
     /// runner has them; a missing start memory is said.
+    #[test]
+    fn the_next_line_is_the_form_the_app_reads() {
+        // AinkradCoreApp `NextLine.mark` reads exactly this opening.
+        assert!(NEXT.contains("`<!-- next: "), "{NEXT}");
+        assert!(NEXT.contains(" | ") && NEXT.contains("-->`"), "{NEXT}");
+    }
+
     #[test]
     fn a_project_session_is_told_its_repos_and_how_to_reach_the_brain() {
         let mut w = repo("web");
