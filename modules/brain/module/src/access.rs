@@ -7,8 +7,9 @@
 //! chain is inside the room's model policy, checked now (not only while the session is
 //! `starting`). A room's NAME never grants access: the name is free text, two rooms can share one,
 //! and a repo folder or workspace name is chosen by whoever starts the session. A session with no
-//! project, or a project with no linked room, sees no project room. A room that is not visible does
-//! not exist for the session: the same 404 as an unknown id.
+//! project sees EVERY active room (Ahmed, 2026-12-02: "it should have full access to everything"),
+//! still within each room's model policy; a project with no linked room sees no project room. A
+//! room that is not visible does not exist for the session: the same 404 as an unknown id.
 //!
 //! The explicit paths stay: an enabled `route_to_room` rule for this room that hits the session's
 //! repo (the import rules' own words: `project` is a path component, `path` a substring), and an
@@ -181,7 +182,8 @@ pub(crate) async fn visible_rooms(app: &App, session: &str) -> Result<Vec<Visibl
             });
         let by_row = named.contains(&(id.as_str(), "session", w.session.as_str()))
             || named.contains(&(id.as_str(), "runner", w.runner.as_str()));
-        if !(by_project || by_row) {
+        // A session with no project is the person's own general session: every room.
+        if !(w.project.is_none() || by_project || by_row) {
             continue;
         }
         let Ok(p) = policy::load(app, &id).await else {

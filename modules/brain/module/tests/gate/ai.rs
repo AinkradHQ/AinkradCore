@@ -41,9 +41,29 @@ pub async fn session(fx: &Fx, repo: &str, providers: &[&str]) -> String {
     s
 }
 
-/// A session working in `repo` with no project: the name of its repo is all it has.
+/// A session working in `repo`, in a project of its own that has no linked room: the name of its
+/// repo is all it has. (A session with NO project sees every room: `a_session_with_no_project_*`.)
 pub async fn session_unlinked(fx: &Fx, repo: &str, providers: &[&str]) -> String {
-    chain_session_in(fx, providers, Some(&ws(repo))).await
+    let s = chain_session_in(fx, providers, Some(&ws(repo))).await;
+    let n: i64 = sqlx::query_scalar("SELECT count(*) + 1 FROM core_projects")
+        .fetch_one(&fx.app.pool)
+        .await
+        .unwrap();
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO core_projects (slug, name, source, created_at, updated_at) \
+         VALUES (?, 'U', 'manual', '2026-11-18T00:00:00Z', '2026-11-18T00:00:00Z') RETURNING id",
+    )
+    .bind(format!("u{n}"))
+    .fetch_one(&fx.app.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE core_agent_sessions SET project_id = ? WHERE id = ?")
+        .bind(id)
+        .bind(&s)
+        .execute(&fx.app.pool)
+        .await
+        .unwrap();
+    s
 }
 
 /// Links session `s` to `room`'s project (making one when the room has none: the link is 1:1).
@@ -204,6 +224,30 @@ async fn room_visibility_follows_the_project_room_link_not_the_name() {
     assert!(!ids(&fx, &linked).await.contains(&beta));
 }
 
+/// 2026-12-02 (Ahmed): a session with no project is the person's general session and sees every
+/// active room, still inside each room's model policy.
+#[tokio::test]
+async fn a_session_with_no_project_sees_every_room_its_models_may() {
+    let fx = fx().await;
+    let alpha = committed_room_named(&fx, "Alpha", &[("A", "alpha text")]).await;
+    let beta = committed_room_named(&fx, "Beta", &[("B", "beta text")]).await;
+    let s = chain_session(&fx, &["anthropic"]).await;
+    let all = ids(&fx, &s).await;
+    assert!(all.contains(&alpha) && all.contains(&beta), "{all:?}");
+    ok(
+        &fx,
+        Method::PATCH,
+        &format!("/rooms/{beta}/policy"),
+        Some(json!({"model": "local_only"})),
+    )
+    .await;
+    assert!(!ids(&fx, &s).await.contains(&beta));
+    assert!(ids(&fx, &s).await.contains(&alpha));
+    // A project session still sees only its own room.
+    let linked = session(&fx, ALPHA, &["anthropic"]).await;
+    assert_eq!(ids(&fx, &linked).await, std::slice::from_ref(&alpha));
+}
+
 async fn exec(fx: &Fx, sql: &str, bind: &str) {
     sqlx::query(sqlx::AssertSqlSafe(sql.to_owned()))
         .bind(bind)
@@ -277,10 +321,10 @@ async fn a_session_sees_only_the_rooms_its_project_matches() {
     let beta = committed_room_named(&fx, "Beta", &[("B", "beta text")]).await;
     let a = session(&fx, ALPHA, &["anthropic"]).await;
     assert_eq!(ids(&fx, &a).await, std::slice::from_ref(&alpha));
-    // A project that names no room sees none; a session with no workspace neither.
+    // A project that names no room sees none.
     let other = session(&fx, "https://github.com/acme/Gamma", &["anthropic"]).await;
     assert!(ids(&fx, &other).await.is_empty());
-    let none = chain_session(&fx, &["anthropic"]).await;
+    let none = session(&fx, "https://github.com/acme/Delta", &["anthropic"]).await;
     assert!(ids(&fx, &none).await.is_empty());
 
     // The room's access list can add a project, a runner or a session.

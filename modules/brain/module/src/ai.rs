@@ -546,8 +546,8 @@ pub struct AiRecords {
 /// Why a list came back empty, from how many rooms were visible and how many were closed.
 fn why_empty(visible: usize, closed: usize) -> String {
     match (visible, closed) {
-        (0, _) => "This AI session sees no Brain room: it is not in a project with a linked room, \
-                   and no room is shared with it."
+        (0, _) => "This AI session sees no Brain room: its project has no linked room and no room \
+                   is shared with it, or every room's model policy leaves out its models."
             .to_owned(),
         (v, c) if c == v => format!(
             "The {c} Brain room(s) this AI session may see are closed, so none was read: open \
