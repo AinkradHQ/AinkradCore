@@ -243,7 +243,18 @@ impl HarnessExecutor {
                 .is_some_and(|e| {
                     ainkrad_harness::last_env(e, crate::egress::ACCOUNT_SESSION).is_some()
                 });
-            let policy = if account {
+            let full = self
+                .run_env
+                .lock()
+                .expect("run env lock")
+                .get(&job.run)
+                .is_some_and(|e| {
+                    ainkrad_harness::last_env(e, crate::v2::sandbox::FULL_ACCESS_VAR).is_some()
+                });
+            let policy = if full {
+                // Full access: the public internet by any name, nothing reserved (`Policy::open`).
+                std::sync::Arc::new(policy.open())
+            } else if account {
                 std::sync::Arc::new(policy.without_forges())
             } else {
                 policy
@@ -380,8 +391,17 @@ impl HarnessExecutor {
                 let e = envs.get(&job.run).map(Vec::as_slice).unwrap_or_default();
                 let account =
                     ainkrad_harness::last_env(e, crate::egress::ACCOUNT_SESSION).is_some();
+                // A Full access session's jobs elsewhere get the registry network, as it has more.
+                let full = ainkrad_harness::last_env(e, crate::v2::sandbox::FULL_ACCESS_VAR)
+                    .is_some()
+                    && ainkrad_harness::last_env(e, "AINKRAD_SANDBOX_NETWORK")
+                        .is_some_and(|n| n == "filtered");
                 crate::v2::jobsock::Net::from_mode(
-                    ainkrad_harness::last_env(e, "AINKRAD_SANDBOX_NETWORK").map(String::as_str),
+                    if full {
+                        Some("allow")
+                    } else {
+                        ainkrad_harness::last_env(e, "AINKRAD_SANDBOX_NETWORK").map(String::as_str)
+                    },
                     || {
                         self.egress
                             .as_ref()

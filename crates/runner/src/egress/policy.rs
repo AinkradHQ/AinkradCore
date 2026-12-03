@@ -276,6 +276,8 @@ pub struct Policy {
     reserved: Vec<Cidr>,
     /// The host's own interface addresses: never a destination, whatever the CIDRs say.
     own: Vec<IpAddr>,
+    /// Any host name resolves ([`Policy::open`]); its addresses still pass every check.
+    any_host: bool,
 }
 
 fn items(list: &str) -> impl Iterator<Item = &str> {
@@ -292,6 +294,7 @@ impl Policy {
             ports: vec![],
             reserved: reserved(),
             own: vec![],
+            any_host: false,
         };
         for (n, entry) in items(cidrs).enumerate() {
             let cidr = Cidr::parse(entry).ok_or_else(|| {
@@ -363,6 +366,7 @@ impl Policy {
             ports: vec![443],
             reserved: strict_reserved(),
             own: vec![],
+            any_host: false,
         }
     }
 
@@ -378,6 +382,25 @@ impl Policy {
     /// secret gets, so a leaked key cannot be pushed to a repository. A name matches when it is a
     /// forge's domain or a sub-domain of one. **Only names**: a CIDR that covers a forge's
     /// addresses still reaches it, and a self-hosted forge is not on the list.
+    /// A Full access session's policy (2026-12-03): the public internet, any host name, on 80 and 443
+    /// and this policy's ports. Nothing else opens: the cloud metadata addresses, loopback, this
+    /// host's own addresses (the Core's API) and every reserved range (LAN, link-local, ULA) stay
+    /// closed, as for `0.0.0.0/0` in an operator's list.
+    pub fn open(&self) -> Policy {
+        let mut p = self.clone();
+        p.cidrs = ["0.0.0.0/0", "::/0"]
+            .iter()
+            .filter_map(|c| Cidr::parse(c))
+            .collect();
+        p.any_host = true;
+        for port in [80, 443] {
+            if !p.ports.contains(&port) {
+                p.ports.push(port);
+            }
+        }
+        p
+    }
+
     pub fn without_forges(&self) -> Policy {
         let mut p = self.clone();
         p.hosts.retain(|h| {
@@ -403,7 +426,8 @@ impl Policy {
 
     /// `name` (already lower-case, no trailing dot) is a listed host name or a sub-domain of one.
     pub fn host_listed(&self, name: &str) -> bool {
-        self.hosts.contains(name)
+        self.any_host
+            || self.hosts.contains(name)
             || (name.match_indices('.')).any(|(i, _)| self.hosts.contains(&name[i + 1..]))
     }
 

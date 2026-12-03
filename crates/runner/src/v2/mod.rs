@@ -49,7 +49,7 @@ mod port;
 pub mod pty;
 mod ptysweep;
 mod run;
-mod sandbox;
+pub(crate) mod sandbox;
 mod session;
 mod ssh;
 pub mod sync;

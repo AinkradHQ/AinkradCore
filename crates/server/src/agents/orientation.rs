@@ -16,11 +16,26 @@ pub(super) async fn for_session(app: &App, s: &Session, memory_loaded: bool) -> 
     if s.owner_module.is_some() {
         return head;
     }
+    let tools = match s.policy["mode"].as_str() {
+        Some("full_access") => format!("\n\n{FULL_ACCESS}"),
+        _ => String::new(),
+    };
     Some(match head {
-        Some(h) => format!("{h}\n\n{PLAN}\n\n{NEXT}"),
-        None => format!("{PLAN}\n\n{NEXT}"),
+        Some(h) => format!("{h}\n\n{PLAN}\n\n{NEXT}{tools}"),
+        None => format!("{PLAN}\n\n{NEXT}{tools}"),
     })
 }
+
+/// What a Full access session may do for itself (2026-12-03: a session whose build tool was missing
+/// told the person to ask an admin to install Rust). Its sandbox has the public internet and a
+/// home kept between sessions; it never has root, and the Core's own files are not in it.
+pub(super) const FULL_ACCESS: &str = "You run in Full access: you have the public internet and \
+    a home folder of your own that is kept between sessions ($HOME). When a tool you need is \
+    missing (a Rust toolchain, Node, Python packages, Go), install it yourself into $HOME without \
+    sudo, for example with rustup, npm or pip --user, and carry on. A build may run on another \
+    machine when this one is busy; if it says it could not start there, it runs here. Never ask \
+    the person to install tools or fix a machine for you; you have no root, so only report a \
+    problem you cannot solve inside $HOME.";
 
 /// How a turn offers the person's likely next messages (2026-12-02: a fixed "Explain the Change"
 /// chip "looks dummy"; Ahmed wants them to follow the answer, as Claude Code's do). An HTML comment,
@@ -173,6 +188,14 @@ mod tests {
             !PLAN.contains("TodoWrite"),
             "no harness tool by name: {PLAN}"
         );
+    }
+
+    /// Full access says what the session may do for itself, and what it never has.
+    #[test]
+    fn full_access_installs_its_own_tools_without_root() {
+        for word in ["$HOME", "install it yourself", "without", "sudo", "no root"] {
+            assert!(FULL_ACCESS.contains(word), "{word}: {FULL_ACCESS}");
+        }
     }
 
     #[test]

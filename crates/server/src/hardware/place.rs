@@ -98,6 +98,14 @@ fn core_full(c: &HwView) -> bool {
     c.sustained_full || c.sessions >= (cores / 2).max(1)
 }
 
+/// A Full access session's build runs where the session is, the Core host, unless that host is busy
+/// now (its CPU or RAM pegged for the last minute, or its CPU above 85% this moment): then it goes
+/// to the least loaded runner as any heavy job (Ahmed, 2026-12-03). Not `core_full`, which counts
+/// AI sessions against half the cores and calls a two-core host full with one session.
+pub fn builds_here(hw: &[HwView]) -> bool {
+    core(hw).is_some_and(|c| c.online && !c.sustained_full && cpu(c) <= 85)
+}
+
 /// Why a session may not be pinned to `device` (E15 security review M9): it is not online, or
 /// it is paused or degraded. Pause is the user's "keep work off this box"; no path skips it.
 pub fn pin_refusal(hw: &[HwView], device: &str) -> Option<&'static str> {

@@ -13,6 +13,12 @@ use super::agent::Sandbox;
 
 const DEFAULT_PROCESSES: u32 = 64;
 
+/// The Full access home under the runner's state: kept between sessions, writable in the sandbox.
+const FULL_ACCESS_HOME: &str = "full-access-home";
+/// Set (to the home) in a Full access session's sandbox environment: the run then gets the open
+/// egress proxy and its home bound writable.
+pub const FULL_ACCESS_VAR: &str = "AINKRAD_SANDBOX_HOME";
+
 /// The network policy of one session (`AINKRAD_SANDBOX_NETWORK`). A session that holds leased
 /// secrets (`holds`) defaults to `deny`: an agent that can read a secret can send it anywhere
 /// the sandbox reaches. Explicit `allow` for such a session is refused on Linux, where
@@ -354,7 +360,29 @@ impl Sandbox for ProcessSandbox {
         // Harness adapters otherwise inherit the runner's HOME through their allow-list.
         // The process sandbox still owns the filesystem boundary; this makes HOME harmless
         // even on systems whose Seatbelt profile cannot hide a pre-existing home directory.
-        Self::add(env, "HOME", "/nonexistent");
+        // Full access (2026-12-03): a home of its own, kept between sessions, where the AI
+        // installs the tools it needs (rustup, npm, pip, go) without root.
+        let full = start.policy.mode == ainkrad_proto::runner::PermissionMode::FullAccess;
+        if full {
+            let home = self.state.join(FULL_ACCESS_HOME);
+            super::agent::secrets::private_dir(&home)
+                .map_err(|e| format!("the full access home: {e}"))?;
+            let h = home.display().to_string();
+            Self::add(env, "HOME", h.clone());
+            Self::add(env, FULL_ACCESS_VAR, h.clone());
+            Self::add(env, "CARGO_HOME", format!("{h}/.cargo"));
+            Self::add(env, "RUSTUP_HOME", format!("{h}/.rustup"));
+            let rest =
+                std::env::var("PATH").unwrap_or_else(|_| "/usr/local/bin:/usr/bin:/bin".into());
+            Self::add(
+                env,
+                "PATH",
+                format!("{h}/.cargo/bin:{h}/.local/bin:{h}/go/bin:{h}/.npm-global/bin:{rest}"),
+            );
+            Self::add(env, "NPM_CONFIG_PREFIX", format!("{h}/.npm-global"));
+        } else {
+            Self::add(env, "HOME", "/nonexistent");
+        }
         // A gateway grant is a secret held for the session (the key is in the runner, and the
         // network the harness has decides what else it could reach with the gateway's help):
         // `AINKRAD_AGENT_NETWORK=allow` never gives such a session the host network.
@@ -387,13 +415,26 @@ impl Sandbox for ProcessSandbox {
                 .display()
                 .to_string(),
         );
-        for (key, default) in [
-            ("PROCESSES", u64::from(DEFAULT_PROCESSES)),
-            ("CPU", 900_u64),
-            ("MEMORY", 4194304),
-            ("FILE", 1048576),
-            ("DISK", 1048576),
-        ] {
+        // Full access builds and installs toolchains: rustc and the linkers need far more than an
+        // edit session's caps (the host's own load is the Core's to watch, `builds_here`).
+        let limits: [(&str, u64); 5] = if full {
+            [
+                ("PROCESSES", 1024),
+                ("CPU", 6 * 3600),
+                ("MEMORY", 32 * 1024 * 1024),
+                ("FILE", 16 * 1024 * 1024),
+                ("DISK", 16 * 1024 * 1024),
+            ]
+        } else {
+            [
+                ("PROCESSES", u64::from(DEFAULT_PROCESSES)),
+                ("CPU", 900_u64),
+                ("MEMORY", 4194304),
+                ("FILE", 1048576),
+                ("DISK", 1048576),
+            ]
+        };
+        for (key, default) in limits {
             let value = std::env::var(format!("AINKRAD_AGENT_{key}"))
                 .unwrap_or_else(|_| default.to_string());
             if !value.parse::<u64>().is_ok_and(|n| n > 0) {

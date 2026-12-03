@@ -537,3 +537,33 @@ fn an_unset_host_list_is_the_default_and_a_set_one_replaces_it() {
     let none = Policy::parse("", &hosts_or_default(Some(String::new())), "").unwrap();
     assert!(!none.host_listed("github.com"));
 }
+
+/// Full access (2026-12-03) opens the public internet by any name, and nothing of this host: the
+/// cloud metadata service, loopback, the host's own addresses (the Core's API) and the LAN stay shut.
+#[test]
+fn the_open_policy_reaches_the_internet_and_never_this_host() {
+    use super::policy::Deny;
+    use std::net::IpAddr;
+    let own: IpAddr = "203.0.113.7".parse().unwrap();
+    let base = Policy::parse("", "api.anthropic.com", "")
+        .unwrap()
+        .with_host_addresses([own]);
+    let open = base.open();
+    assert!(open.host_listed("static.rust-lang.org") && open.host_listed("registry.npmjs.org"));
+    assert!(!base.host_listed("static.rust-lang.org"));
+    let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+    assert!(open.check_ip(ip("151.101.1.1"), false).is_ok());
+    assert!(open.check_ip(ip("2606:4700::1"), true).is_ok());
+    assert_eq!(
+        open.check_ip(ip("169.254.169.254"), true),
+        Err(Deny::Metadata)
+    );
+    assert_eq!(open.check_ip(ip("127.0.0.1"), true), Err(Deny::HostAddress));
+    assert_eq!(open.check_ip(own, true), Err(Deny::HostAddress));
+    assert_eq!(open.check_ip(ip("10.0.0.5"), true), Err(Deny::Reserved));
+    assert_eq!(
+        open.check_ip(ip("192.168.1.173"), false),
+        Err(Deny::Reserved)
+    );
+    assert!(open.port_ok(443) && open.port_ok(80) && !open.port_ok(22));
+}
