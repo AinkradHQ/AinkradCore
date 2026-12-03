@@ -569,6 +569,12 @@ pub fn authorize_create(app: &App, caller: &Caller, session: &str) {
         .insert(session.to_owned(), app.hub.agent_elevation(caller));
 }
 
+/// Whether this Core holds the proof a restart of `session` needs.
+#[cfg(test)]
+pub(crate) fn holds_proof(app: &App, session: &str) -> bool {
+    app.agents.elevated.lock().unwrap().contains_key(session)
+}
+
 #[cfg(feature = "test-support")]
 pub fn authorize_for_tests(app: &App, session: &str) {
     app.agents

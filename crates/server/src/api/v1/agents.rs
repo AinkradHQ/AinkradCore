@@ -1218,6 +1218,9 @@ pub async fn resume(
             },
         ));
     }
+    // The proof of this request carries the restart, as a create's does: an ended session's was
+    // dropped with it, and Try Again failed with "agent elevation missing" (2026-12-03).
+    crate::agents::authorize_create(&app, &me, &s.id);
     store::action(
         &app.pool,
         &s,
