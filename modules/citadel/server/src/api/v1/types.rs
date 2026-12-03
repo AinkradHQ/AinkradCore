@@ -167,7 +167,8 @@ api_enum!(
     PermissionMode = ainkrad_proto::runner::PermissionMode {
         Ask,
         AcceptEdits,
-        Sandboxed
+        Sandboxed,
+        FullAccess
     }
 );
 api_enum!(

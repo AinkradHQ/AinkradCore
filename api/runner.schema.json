@@ -4545,6 +4545,11 @@
           "const": "sandboxed",
           "description": "The harness acts without asking. Only with `sandboxed`.",
           "type": "string"
+        },
+        {
+          "const": "full_access",
+          "description": "The harness acts without asking on its runner, sandbox or not (Ahmed, 2026-12-03: an\nowner's own machine). Admin only, like any approval bypass; the Ainkrad tools, which act\noutside the machine, still ask. An older runner refuses the mode.",
+          "type": "string"
         }
       ]
     },
