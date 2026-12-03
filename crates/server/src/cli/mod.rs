@@ -892,9 +892,6 @@ async fn serve(
     if let Err(e) = ainkrad_core_server::connections::apps::reload(&app).await {
         tracing::warn!(error = ?e, "the connection apps' config was not loaded");
     }
-    // Every agent session not over is supervised again: its runner re-claims it (E2-08.5).
-    let supervised = ainkrad_core_server::agents::resume_all(&app).await?;
-    tracing::info!(supervised, "agent sessions");
     if let Some(list) = flags.trusted_proxies {
         app.trusted_proxies = list.into();
     }
@@ -920,6 +917,12 @@ async fn serve(
     app.mirrors = Some(Arc::new(ainkrad_core_server::mirrors::Mirrors::new(
         state_dir(db).join("mirrors"),
     )));
+    // Every agent session not over is supervised again: its runner re-claims it (E2-08.5). Only
+    // once the app is whole: each supervisor keeps a copy of it, and one made before the repo
+    // copies were attached failed every project session an update interrupted with "this Core
+    // keeps no repo copies" (2026-12-03).
+    let supervised = ainkrad_core_server::agents::resume_all(&app).await?;
+    tracing::info!(supervised, "agent sessions");
     tokio::spawn(ainkrad_core_server::api::v1::terminal_sweep_loop(
         app.clone(),
     ));

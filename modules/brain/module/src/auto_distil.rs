@@ -303,11 +303,13 @@ async fn session_ended(
             .bind(session)
             .fetch_optional(&app.pool)
             .await?;
-    let claimed: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM brain_session_rooms WHERE session = ?")
-            .bind(session)
-            .fetch_one(&app.pool)
-            .await?;
+    let claimed: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM brain_session_rooms r JOIN core_agent_sessions s ON s.id = r.session \
+             WHERE r.session = ? AND s.agent IN ('brain-distil', 'brain-judge')",
+    )
+    .bind(session)
+    .fetch_one(&app.pool)
+    .await?;
     // A Brain session (distil, judge, tidy) is never a trigger; an unknown session is nothing.
     match owner {
         Some(o) if o.as_deref() != Some(MODULE) && claimed == 0 => {}

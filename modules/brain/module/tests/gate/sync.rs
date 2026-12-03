@@ -460,3 +460,46 @@ async fn the_cursor_moves_only_on_commit_so_a_dropped_run_loses_nothing() {
         .unwrap();
     assert_eq!(left, 0);
 }
+
+/// A person's project session claims its project's room (P3-02) and is still saved to the Brain;
+/// only the Brain's own distil is skipped (2026-12-03: no project session had ever been collected).
+#[tokio::test]
+async fn a_project_session_that_claimed_its_room_is_collected_and_a_distil_is_not() {
+    let fx = fx().await;
+    let room = committed_room_named(&fx, "Alpha", &[("Notes", "alpha notes")]).await;
+    session(
+        &fx,
+        "as_person",
+        Some(ALPHA),
+        "ended",
+        None,
+        &[("user", "fix the build")],
+    )
+    .await;
+    session(
+        &fx,
+        "as_distil",
+        None,
+        "ended",
+        None,
+        &[("user", "distil this")],
+    )
+    .await;
+    sqlx::query("UPDATE core_agent_sessions SET agent = 'brain-distil' WHERE id = 'as_distil'")
+        .execute(&fx.app.pool)
+        .await
+        .unwrap();
+    for s in ["as_person", "as_distil"] {
+        sqlx::query(
+            "INSERT INTO brain_session_rooms (session, room, chain, claimed_by) VALUES (?, ?, '[]', ?)",
+        )
+        .bind(s)
+        .bind(&room)
+        .bind(&fx.admin.id)
+        .execute(&fx.app.pool)
+        .await
+        .unwrap();
+    }
+    let v = sync(&fx).await;
+    assert_eq!(v["found"], 1, "{v}");
+}

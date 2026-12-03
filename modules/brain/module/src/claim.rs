@@ -124,18 +124,21 @@ pub(crate) async fn claim(
     })
 }
 
-/// The ids of every claimed session: the Core's own transcript collector skips them, so the Brain
-/// never reads its own distillation back in.
+/// The ids of the Brain's own sessions (a distil or a judge, which claim their room): the Core's
+/// own transcript collector skips them, so the Brain never reads its own distillation back in. A
+/// person's project session claims its project's room too (P3-02): that one is not the Brain's
+/// work, and was never saved to the Brain while every claim counted (2026-12-03).
 pub(crate) async fn claimed_sessions(
     app: &App,
 ) -> Result<std::collections::HashSet<String>, sqlx::Error> {
-    Ok(
-        sqlx::query_scalar("SELECT session FROM brain_session_rooms")
-            .fetch_all(&app.pool)
-            .await?
-            .into_iter()
-            .collect(),
+    Ok(sqlx::query_scalar(
+        "SELECT session FROM brain_session_rooms r JOIN core_agent_sessions s ON s.id = r.session \
+         WHERE s.agent IN ('brain-distil', 'brain-judge')",
     )
+    .fetch_all(&app.pool)
+    .await?
+    .into_iter()
+    .collect())
 }
 
 #[utoipa::path(post, path = "/rooms/{room}/claims", operation_id = "brainClaimRoom", tag = "brain",

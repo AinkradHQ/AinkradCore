@@ -1194,7 +1194,8 @@ pub async fn kill(
 #[utoipa::path(post, path = "/api/v1/agent-sessions/{id}/resume",
     operation_id = "resumeAgentSession", tag = "agents",
     params(("id" = String, Path, description = "The session's id, `as_…`")),
-    responses((status = 200, description = "A `lost` or `interrupted` session is started again \
+    responses((status = 200, description = "A `lost` or `interrupted` session, or one that ended at its token cap or \
+        failed, is started again \
         on its runner, continuing the harness's own session, with fresh leases (audited as \
         `agent.resumed`). 409 `not_resumable` otherwise", body = AgentSession)))]
 pub async fn resume(

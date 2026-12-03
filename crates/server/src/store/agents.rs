@@ -881,7 +881,8 @@ pub async fn action(
 }
 
 /// A `lost` or `interrupted` session back to `interrupted`, for its supervisor to resume. One that ended at its token cap
-/// too (2026-12-03): Continue picks the harness's own session up again with a fresh cap, as a new run does.
+/// or failed too (2026-12-03): Try Again and Continue pick the harness's own session up again, as a new run does. One the
+/// person stopped, or that finished, stays ended.
 pub async fn reopen(pool: &SqlitePool, id: &str, now: &str) -> Result<bool, sqlx::Error> {
     let mut tx = super::begin_write(pool).await?;
     // A chain session takes its account's slot again, or stays lost (the cap, KAN-437).
@@ -893,7 +894,7 @@ pub async fn reopen(pool: &SqlitePool, id: &str, now: &str) -> Result<bool, sqlx
         "UPDATE core_agent_sessions SET state = 'interrupted', outcome = NULL, ended_at = NULL, \
          failover_done = 0, failover_class = NULL, upstream_class = NULL, updated_at = ? \
          WHERE id = ? AND (state IN ('lost', 'interrupted') \
-         OR (state = 'ended' AND json_extract(outcome, '$.kind') = 'token_cap'))",
+         OR (state = 'ended' AND json_extract(outcome, '$.kind') IN ('token_cap', 'failed')))",
     )
     .bind(now)
     .bind(id)
