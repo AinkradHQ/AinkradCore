@@ -30,7 +30,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ainkrad_proto::redact::Redactor;
-use ainkrad_proto::runner::{Isolation, Outcome, RunToken, Tokens, Workspace};
+use ainkrad_proto::runner::{Isolation, Outcome, RunToken, TokenCaps, Tokens, Workspace};
 use ainkrad_proto::v2::{
     AGENT_DRIVER, AGENT_OPS, AgentDecide, AgentEvents, AgentMode, AgentRead, AgentStart,
     AgentState, AgentStop, AgentSubagentStop, CAP_GATEWAY, CAP_LIVE, DriverInfo, ErrorCode,
@@ -149,6 +149,18 @@ pub(crate) fn session_folder(
 /// and call with the first's token.
 // ponytail: one agy at a time; a home per run would lose its login, so that is the upgrade
 // only once agy takes its config by flag.
+/// An AI session's caps: none (Ahmed, 2026-12-03). The 2M safety net is for unattended runs; a person
+/// watches a session and can stop it, its account's budgets are the gateway's, and the stall check still
+/// ends one that makes no progress. Counted as a run, a working Claude session re-read its context on
+/// every tool call and was stopped in under three minutes with 6K tokens of its own.
+fn session_caps() -> TokenCaps {
+    TokenCaps {
+        exact: None,
+        run: u64::MAX,
+        cache_weight_divisor: 1,
+    }
+}
+
 fn one_at_a_time(harness: &str, slots: usize) -> usize {
     if harness == "agy" {
         slots.min(1)
@@ -807,7 +819,7 @@ impl AgentDriver {
             context_ref: session.clone(),
             workspace: req.workspace.clone(),
             token_cap: None,
-            token_caps: None,
+            token_caps: Some(session_caps()),
             policy: req.policy.clone(),
             issue_key: None,
             instructions: req.instructions.clone(),

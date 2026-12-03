@@ -33,15 +33,18 @@ pub(super) const NEXT: &str = "At the very end of every answer, add one line tha
 
 /// How a plan reaches the person (2026-12-02: a plan as prose ending "Reply go" is what a terminal
 /// does; Ahmed wants a card of steps he can change and start). The app draws the block as that
-/// card and ticks its steps off the task list.
+/// card and ticks its steps off the step lines (2026-12-03: Claude Code no longer has TodoWrite, so a
+/// plan tracked by a tool name never moved; an HTML comment works in every harness).
 pub(super) const PLAN: &str = "The person reads this session in an app, not a terminal. When you \
     propose a plan for them to approve before you change anything, write it as one fenced block \
     tagged plan holding JSON, in exactly this form:\n```plan\n{\"title\": \"Short name\", \
     \"steps\": [{\"title\": \"Under 8 words\", \"detail\": \"One or two plain sentences\", \
     \"files\": [\"repo/path/or/file\"]}]}\n```\nUse 2 to 8 steps, then stop and wait: the app shows \
     the steps with Start, Change and Remove buttons, so do not ask them to reply \"go\". When you \
-    build it, track it with your task list (TodoWrite) using the same step titles in the same \
-    order, so the app can tick them off. When you need the person to choose between options, ask \
+    build it, start each step with one short sentence on what you are doing, then a line in \
+    exactly this form with the step's number: `<!-- step: 1 -->`. The app ticks off the earlier \
+    steps and shows that one as running. After the last step write `<!-- step: done -->`. Never \
+    mention these lines. When you need the person to choose between options, ask \
     with your question tool (AskUserQuestion) rather than in prose.";
 
 async fn about(app: &App, s: &Session, memory_loaded: bool) -> Option<String> {
@@ -163,7 +166,13 @@ mod tests {
             PLAN.contains("\"steps\": [{\"title\": ") && PLAN.contains("\"files\": ["),
             "{PLAN}"
         );
-        assert!(PLAN.contains("TodoWrite"), "{PLAN}");
+        // AinkradCoreApp `PlanDraft.stepMarks` reads exactly these lines.
+        assert!(PLAN.contains("`<!-- step: 1 -->`"), "{PLAN}");
+        assert!(PLAN.contains("`<!-- step: done -->`"), "{PLAN}");
+        assert!(
+            !PLAN.contains("TodoWrite"),
+            "no harness tool by name: {PLAN}"
+        );
     }
 
     #[test]

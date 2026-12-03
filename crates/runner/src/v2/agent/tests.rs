@@ -1698,3 +1698,20 @@ async fn busy_names_only_sessions_with_work_in_flight() {
     assert!(d.busy().is_empty(), "a task gone without an end");
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// The session that ended "full" (2026-12-03): 66 in, 5.8K out and 2.43M re-read from cache. An AI
+/// session has no token cap, so no amount of work stops it; its budgets are the gateway's.
+#[test]
+fn an_ai_session_has_no_token_cap() {
+    use ainkrad_harness::{tokens, weighted_tokens};
+    let caps = session_caps();
+    assert_eq!(caps.exact, None, "the budgets are the gateway's");
+    let huge = ainkrad_harness::Usage {
+        input: 50_000_000,
+        output: 5_000_000,
+        cache_read: 900_000_000,
+        ..Default::default()
+    };
+    assert!(tokens(&huge) < caps.run);
+    assert!(weighted_tokens(&huge, caps.cache_weight_divisor) < caps.run);
+}

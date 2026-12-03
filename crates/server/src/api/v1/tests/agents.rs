@@ -828,3 +828,36 @@ async fn a_session_keeps_the_origin_the_core_stamped_and_its_actions_read_ai_ses
     .await;
     assert_ne!(r.0, StatusCode::CREATED, "{}", r.1);
 }
+
+/// A session that ended at its token cap can be continued (2026-12-03: the card's Continue); any
+/// other end stays ended.
+#[tokio::test]
+async fn a_session_ended_at_its_token_cap_reopens_and_others_do_not() {
+    let fx = fx().await;
+    let vm = super::secrets::runner(&fx, "vm").await;
+    let end = |outcome: &'static str, id: String| {
+        let pool = fx.app.pool.clone();
+        async move {
+            sqlx::query("UPDATE core_agent_sessions SET state = 'ended', outcome = ? WHERE id = ?")
+                .bind(outcome)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+    };
+    let capped = stored(&fx, &vm.id).await;
+    end(r#"{"kind":"token_cap"}"#, capped.id.clone()).await;
+    assert!(
+        store::reopen(&fx.app.pool, &capped.id, "2026-12-03T07:00:00Z")
+            .await
+            .unwrap()
+    );
+    let failed = stored(&fx, &vm.id).await;
+    end(r#"{"kind":"failed","reason":"x"}"#, failed.id.clone()).await;
+    assert!(
+        !store::reopen(&fx.app.pool, &failed.id, "2026-12-03T07:00:00Z")
+            .await
+            .unwrap()
+    );
+}
