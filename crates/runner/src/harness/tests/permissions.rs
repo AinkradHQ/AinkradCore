@@ -85,6 +85,28 @@ fn the_policy_decides_what_goes_ahead() {
     assert!(!ok(&ex, &edits, "Write", write("/etc/passwd")));
     assert!(!ok(&ex, &edits, "Bash", json!({"command": "make"})));
 
+    // Full access (2026-12-03): anything on this machine goes ahead, an Ainkrad tool still asks.
+    let full = policy(PermissionMode::FullAccess, &[]);
+    assert!(ok(
+        &ex,
+        &full,
+        "Bash",
+        json!({"command": "cargo build && rm -rf target"})
+    ));
+    assert!(ok(&ex, &full, "Write", write("/etc/hosts")));
+    assert!(ok(
+        &ex,
+        &full,
+        "WebFetch",
+        json!({"url": "https://example.com"})
+    ));
+    assert!(!ok(
+        &ex,
+        &full,
+        "mcp__ainkrad-connections__ainkrad_run",
+        json!({"code": "jira.create()"})
+    ));
+
     let listed = policy(
         PermissionMode::Ask,
         &["Read", "Bash:cargo test", "bash:cargo test"],

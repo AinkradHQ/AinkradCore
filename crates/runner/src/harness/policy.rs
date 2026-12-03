@@ -42,6 +42,12 @@ impl HarnessExecutor {
         if policy.mode == PermissionMode::Sandboxed && self.sandboxed {
             return Ok(());
         }
+        // Full access: everything on this machine goes ahead; an Ainkrad tool still asks.
+        if policy.mode == PermissionMode::FullAccess
+            && ainkrad_harness::connections::tool_suffix(tool).is_none()
+        {
+            return Ok(());
+        }
         // The Citadel MCP tools (E4.2) and CLI (E15.18) are scoped by the run token, not by
         // the policy.
         if citadel_call(tool, input) {

@@ -124,7 +124,7 @@ fn the_default_policy_asks() {
     let p: Policy = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(p.mode, PermissionMode::AcceptEdits);
     assert_eq!(serde_json::to_value(&p).unwrap(), wire);
-    for mode in ["ask", "accept_edits", "sandboxed"] {
+    for mode in ["ask", "accept_edits", "sandboxed", "full_access"] {
         assert_eq!(mode.parse::<PermissionMode>().unwrap().as_str(), mode);
     }
     assert!("full_auto".parse::<PermissionMode>().is_err());

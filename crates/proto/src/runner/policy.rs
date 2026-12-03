@@ -116,7 +116,11 @@ impl Policy {
 /// Caller-selected approval bypasses authorize code execution, including aliases and
 /// command prefixes. The API requires admin for every such exception, not a shell denylist.
 pub fn has_destructive_allow(policy: &Policy) -> bool {
-    !policy.allow.is_empty() || policy.mode == PermissionMode::Sandboxed
+    !policy.allow.is_empty()
+        || matches!(
+            policy.mode,
+            PermissionMode::Sandboxed | PermissionMode::FullAccess
+        )
 }
 
 #[cfg(test)]
@@ -641,6 +645,10 @@ pub enum PermissionMode {
     AcceptEdits,
     /// The harness acts without asking. Only with `sandboxed`.
     Sandboxed,
+    /// The harness acts without asking on its runner, sandbox or not (Ahmed, 2026-12-03: an
+    /// owner's own machine). Admin only, like any approval bypass; the Ainkrad tools, which act
+    /// outside the machine, still ask. An older runner refuses the mode.
+    FullAccess,
 }
 
 impl PermissionMode {
@@ -649,6 +657,7 @@ impl PermissionMode {
             Self::Ask => "ask",
             Self::AcceptEdits => "accept_edits",
             Self::Sandboxed => "sandboxed",
+            Self::FullAccess => "full_access",
         }
     }
 }
@@ -657,10 +666,15 @@ impl std::str::FromStr for PermissionMode {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, String> {
-        [Self::Ask, Self::AcceptEdits, Self::Sandboxed]
-            .into_iter()
-            .find(|m| m.as_str() == s)
-            .ok_or_else(|| format!("unknown permission mode {s:?}"))
+        [
+            Self::Ask,
+            Self::AcceptEdits,
+            Self::Sandboxed,
+            Self::FullAccess,
+        ]
+        .into_iter()
+        .find(|m| m.as_str() == s)
+        .ok_or_else(|| format!("unknown permission mode {s:?}"))
     }
 }
 

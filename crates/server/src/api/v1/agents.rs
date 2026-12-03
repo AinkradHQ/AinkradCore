@@ -860,7 +860,8 @@ pub async fn title(
         decided by it, Claude switches live, another harness at its next turn (resumed with the \
         new flags), and its transcript gets a `mode_changed` entry. A session off its runner \
         (`interrupted`, `lost`, `ended`) takes it at its next start. 400 for neither field or an \
-        unknown `policy`, 400 `plan_unsupported` for `plan` on a harness other than claude, 409 \
+        unknown `policy`, 403 `admin_required` for a switch into `full_access` (it allows every tool \
+        call on the runner) from a device without `admin`, 400 `plan_unsupported` for `plan` on a harness other than claude, 409 \
         `mode_at_start` for a switch into `sandboxed` (it decides where a session runs), 409 \
         `session_starting`, `unsupported_command` (a runner too old to switch), `runner_offline`, \
         `module_owned`", body = AgentSession)))]
@@ -883,7 +884,9 @@ pub async fn mode(
         None => was.clone(),
         Some(m) => m
             .parse::<PermissionMode>()
-            .map_err(|_| ApiError::bad_request("policy is ask, accept_edits or sandboxed"))?
+            .map_err(|_| {
+                ApiError::bad_request("policy is ask, accept_edits, sandboxed or full_access")
+            })?
             .as_str()
             .to_owned(),
     };
@@ -896,6 +899,17 @@ pub async fn mode(
             StatusCode::CONFLICT,
             "mode_at_start",
             "sandboxed is chosen at start: it decides where the session runs",
+        ));
+    }
+    // Full access lets the harness run anything on its runner: an approval bypass, so admin only.
+    if mode == PermissionMode::FullAccess.as_str()
+        && was != mode
+        && !me.device.scopes.iter().any(|scope| scope == "admin")
+    {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "admin_required",
+            "full access needs an admin device",
         ));
     }
     if let Some(level) = b.effort.as_deref() {
