@@ -62,39 +62,86 @@ async fn leases(app: &App, s: &Session) -> Result<Leased, Refusal> {
 /// every attempt and never cached: the runner may have spent the last attempt's single-use
 /// lease before the answer was lost, and resending it would fail the session.
 async fn minted(app: &App, s: &Session) -> Result<Vec<SecretGrant>, Refusal> {
-    let mut out = Vec::new();
+    let invalid = |why: String| Refusal::Runner(StreamError::new(ErrorCode::InvalidArgs, why));
+    let mut minted = Vec::new();
     if let Some(module) = s
         .owner_module
         .as_deref()
         .and_then(|id| app.modules.iter().find(|m| m.id() == id))
     {
-        let invalid = |why: String| Refusal::Runner(StreamError::new(ErrorCode::InvalidArgs, why));
-        let minted = module.credentials(app, s).await.map_err(invalid)?;
-        if !minted.is_empty() {
-            crate::store::secrets::require_enabled(&app.pool).await?;
+        minted = module.credentials(app, s).await.map_err(invalid)?;
+    } else if let Some(token) = github_token(app, s).await {
+        minted.push(crate::module::Credential {
+            var: GITHUB_TOKEN_VAR.to_owned(),
+            value: token,
+        });
+    }
+    if !minted.is_empty() {
+        crate::store::secrets::require_enabled(&app.pool).await?;
+    }
+    let now = app.clock.unix();
+    let mut out = Vec::new();
+    for c in minted {
+        if !ainkrad_proto::v2::valid_secret_var(&c.var) {
+            return Err(invalid(
+                "a module credential names an illegal variable".into(),
+            ));
         }
-        let now = app.clock.unix();
-        for c in minted {
-            if !ainkrad_proto::v2::valid_secret_var(&c.var) {
-                return Err(invalid(
-                    "a module credential names an illegal variable".into(),
-                ));
-            }
-            let lease = crate::auth::crypto::random_id("l_");
-            let until = now + EPHEMERAL_SECS;
-            let held = Ephemeral {
-                runner: s.runner.clone(),
-                var: c.var.to_lowercase(),
-                value: c.value,
-                expires: until,
-            };
-            if !app.agents.stash(&lease, held, now) {
-                return Err(busy("too many credentials await redemption"));
-            }
-            out.push(SecretGrant { lease, var: c.var });
+        let lease = crate::auth::crypto::random_id("l_");
+        let until = now + EPHEMERAL_SECS;
+        let held = Ephemeral {
+            runner: s.runner.clone(),
+            var: c.var.to_lowercase(),
+            value: c.value,
+            expires: until,
+        };
+        if !app.agents.stash(&lease, held, now) {
+            return Err(busy("too many credentials await redemption"));
         }
+        out.push(SecretGrant { lease, var: c.var });
     }
     Ok(out)
+}
+
+/// The variable a Full access session's GitHub token arrives in: `gh` reads it, and the runner's
+/// git credential helper prints it for github.com.
+pub const GITHUB_TOKEN_VAR: &str = "GH_TOKEN";
+
+/// The token of the person's "Sign in with GitHub" connection, for a Full access session of theirs
+/// (2026-12-03: sessions push and open PRs as the person, as their own CLI does). An OAuth app's
+/// token does not expire; a fresh one is read at every start and resume. `None` without such a
+/// connection, with the broker off, or for any other mode: the session then works without GitHub.
+async fn github_token(app: &App, s: &Session) -> Option<zeroize::Zeroizing<String>> {
+    if s.policy["mode"].as_str() != Some("full_access") {
+        return None;
+    }
+    let user: i64 = sqlx::query_scalar("SELECT user_id FROM core_agent_sessions WHERE id = ?")
+        .bind(&s.id)
+        .fetch_optional(&app.pool)
+        .await
+        .ok()??;
+    github_token_of(&app.pool, app.secrets.as_ref()?, user).await
+}
+
+/// `user`'s first enabled "Sign in with GitHub" connection's token: never an App install (it acts
+/// as the bot) nor a pasted token.
+pub(crate) async fn github_token_of(
+    pool: &sqlx::SqlitePool,
+    sealer: &crate::ops::secretbox::SecretBox,
+    user: i64,
+) -> Option<zeroize::Zeroizing<String>> {
+    let id: i64 = sqlx::query_scalar(
+        "SELECT id FROM core_connections WHERE user_id = ? AND kind = 'github' \
+         AND auth_method = 'oauth' AND disabled = 0 ORDER BY id LIMIT 1",
+    )
+    .bind(user)
+    .fetch_optional(pool)
+    .await
+    .ok()??;
+    let (m, _) = crate::store::connections::secret::open(pool, sealer, user, id)
+        .await
+        .ok()?;
+    Some(zeroize::Zeroizing::new(m.access().to_owned()))
 }
 
 /// The `agent.start` of `s`, continuing the harness's own session when `resume`. A workspace or

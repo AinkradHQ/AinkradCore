@@ -32,7 +32,7 @@ mod ending;
 mod failover;
 pub mod gateway;
 pub mod history;
-mod launch;
+pub(crate) mod launch;
 pub mod lend;
 pub(crate) mod live;
 pub mod login;

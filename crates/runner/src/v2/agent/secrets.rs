@@ -71,6 +71,7 @@ impl Delivered {
             .find(|(k, _)| k == "GIT_ASKPASS")
             .map(|(_, v)| v.clone())
         else {
+            self.github_helper();
             return Ok(None);
         };
         let Some(dir) = &self.dir else {
@@ -114,6 +115,45 @@ impl Delivered {
             ),
         ]);
         Ok(Some(helper))
+    }
+}
+
+/// The Core delivers a Full access session's GitHub token as this variable (`gh` reads it too).
+pub const GITHUB_TOKEN_VAR: &str = "GH_TOKEN";
+
+/// git's credential helper for a GitHub token in [`GITHUB_TOKEN_VAR`]: it answers only `get` for
+/// `https://github.com`, and prints the variable git's own environment holds, so the token is in no
+/// file and on no command line.
+pub const GITHUB_HELPER: &str = "!f() { [ \"$1\" = get ] || exit 0; p= h=; \
+    while IFS='=' read -r k v; do case \"$k\" in protocol) p=$v;; host) h=$v;; esac; done; \
+    [ \"$p:$h\" = https:github.com ] && [ -n \"$GH_TOKEN\" ] || exit 0; \
+    printf 'username=x-access-token\\npassword=%s\\n' \"$GH_TOKEN\"; }; f";
+
+impl Delivered {
+    /// With a GitHub token delivered and no broker askpass, git asks [`GITHUB_HELPER`] (after
+    /// clearing any helper a config file names).
+    fn github_helper(&mut self) {
+        if !self.env.iter().any(|(k, _)| k == GITHUB_TOKEN_VAR)
+            || self.env.iter().any(|(k, _)| k == "GIT_CONFIG_COUNT")
+        {
+            return;
+        }
+        self.env.extend([
+            ("GIT_CONFIG_COUNT".into(), "3".into()),
+            ("GIT_CONFIG_KEY_0".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_0".into(), String::new()),
+            (
+                "GIT_CONFIG_KEY_1".into(),
+                "credential.https://github.com.helper".into(),
+            ),
+            ("GIT_CONFIG_VALUE_1".into(), GITHUB_HELPER.into()),
+            // An SSH remote goes over HTTPS: the session has the token, never a key.
+            (
+                "GIT_CONFIG_KEY_2".into(),
+                "url.https://github.com/.insteadOf".into(),
+            ),
+            ("GIT_CONFIG_VALUE_2".into(), "git@github.com:".into()),
+        ]);
     }
 }
 
@@ -389,6 +429,42 @@ pub fn http_redeem(client: Arc<Client>, key: Arc<Key>, enrolment: Arc<Mutex<Enro
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// git itself asks the helper: the token for https://github.com, nothing for any other host.
+    #[test]
+    fn a_github_token_answers_git_for_github_only() {
+        let root = std::env::temp_dir().join(format!("ghhelper-{}", std::process::id()));
+        let leased = Leased {
+            name: "gh".into(),
+            delivery: "env".into(),
+            value: Zeroizing::new("tok-123".into()),
+            form: Form::Text,
+        };
+        let mut got = deliver(&root, "s1", vec![(GITHUB_TOKEN_VAR.into(), leased)]).unwrap();
+        assert_eq!(got.git_helper(&[]).unwrap(), None);
+        let fill = |host: &str| {
+            let mut c = std::process::Command::new("git");
+            c.args(["credential", "fill"])
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("HOME", &root)
+                .env("GIT_TERMINAL_PROMPT", "0")
+                .envs(got.env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null());
+            let mut p = c.spawn().unwrap();
+            p.stdin
+                .take()
+                .unwrap()
+                .write_all(format!("protocol=https\nhost={host}\n\n").as_bytes())
+                .unwrap();
+            String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap()
+        };
+        assert!(fill("github.com").contains("password=tok-123"));
+        assert!(!fill("gitlab.com").contains("tok-123"));
+        drop(got);
+        let _ = std::fs::remove_dir_all(root);
+    }
     #[test]
     fn a_runtime_variable_is_not_proof_of_tmpfs() {
         // The checkout filesystem is persistent on both test hosts.

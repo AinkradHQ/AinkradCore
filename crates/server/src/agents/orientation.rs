@@ -35,7 +35,11 @@ pub(super) const FULL_ACCESS: &str = "You run in Full access: you have the publi
     sudo, for example with rustup, npm or pip --user, and carry on. A build may run on another \
     machine when this one is busy; if it says it could not start there, it runs here. Never ask \
     the person to install tools or fix a machine for you; you have no root, so only report a \
-    problem you cannot solve inside $HOME.";
+    problem you cannot solve inside $HOME. When GH_TOKEN is set, it is the person's own GitHub \
+    sign-in: git push to github.com and the gh CLI (install it into $HOME if it is missing) work \
+    as them, so you may push your branch and open pull requests yourself, even where the text \
+    above says never to push; never push to a protected or default branch, and never print the \
+    token.";
 
 /// How a turn offers the person's likely next messages (2026-12-02: a fixed "Explain the Change"
 /// chip "looks dummy"; Ahmed wants them to follow the answer, as Claude Code's do). An HTML comment,
@@ -193,7 +197,14 @@ mod tests {
     /// Full access says what the session may do for itself, and what it never has.
     #[test]
     fn full_access_installs_its_own_tools_without_root() {
-        for word in ["$HOME", "install it yourself", "without", "sudo", "no root"] {
+        for word in [
+            "$HOME",
+            "install it yourself",
+            "without",
+            "sudo",
+            "no root",
+            "GH_TOKEN",
+        ] {
             assert!(FULL_ACCESS.contains(word), "{word}: {FULL_ACCESS}");
         }
     }
