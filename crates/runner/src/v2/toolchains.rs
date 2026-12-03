@@ -70,17 +70,29 @@ pub fn rust_channel(project_root: &Path) -> Option<String> {
     (!first.is_empty() && !first.contains('=')).then(|| first.to_owned())
 }
 
-/// A project's toolchain file must ask for `stable` or the pinned release: any other channel is
-/// refused here, since the sandbox's network cannot reach the release servers.
-/// ponytail: a pinned nightly would need its own digest; add it to `pins` when a project needs one.
-pub fn check_rust_channel(project_root: &Path) -> Result<(), String> {
+/// The Rust release a project's job runs with: `None` for `stable`, the pin or no file (the pinned
+/// toolchain), else the stable release its file names (`1.99.1`), which the runner adds with its own
+/// rustup outside the sandbox (2026-12-03: a repo pinned to 1.99.1 was refused, and its build
+/// fell back to a host with no cargo). A nightly, beta or date is refused.
+pub fn check_rust_channel(project_root: &Path) -> Result<Option<String>, String> {
     match rust_channel(project_root).as_deref() {
-        None | Some("stable") => Ok(()),
-        Some(c) if c == RUST_TOOLCHAIN => Ok(()),
+        None | Some("stable") => Ok(None),
+        Some(c) if c == RUST_TOOLCHAIN => Ok(None),
+        Some(c) if is_release(c) => Ok(Some(c.to_owned())),
         Some(c) => Err(format!(
-            "rust-toolchain asks for {c}; runners have stable ({RUST_TOOLCHAIN}) only"
+            "rust-toolchain asks for {c}; runners install stable releases (1.x.y) only"
         )),
     }
+}
+
+/// `1.N` or `1.N.M`, digits only: a stable release rustup can name.
+fn is_release(c: &str) -> bool {
+    let parts: Vec<&str> = c.split('.').collect();
+    (2..=3).contains(&parts.len())
+        && parts[0] == "1"
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 4 && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// What a job gets of its toolchains.
@@ -164,9 +176,64 @@ impl Toolchains {
         result
     }
 
+    /// Adds the stable `release` to the installed Rust (its own rustup, outside any sandbox, the
+    /// minimal profile with clippy and rustfmt). Installed once; a `.ok-<release>` marks it.
+    pub async fn ensure_rust_release(&self, release: &str) -> Result<(), String> {
+        if !is_release(release) {
+            return Err(format!("{release} is not a stable Rust release"));
+        }
+        let p = pin("rust").ok_or("rust is not a toolchain runners install")?;
+        let dir = self.dir(p);
+        let mark = dir.join(format!(".ok-{release}"));
+        if mark.exists() {
+            return Ok(());
+        }
+        if ainkrad_sys::getuid() == 0 {
+            return Err("toolchains are never installed as root".to_owned());
+        }
+        let _one = self.install.lock().await;
+        if mark.exists() {
+            return Ok(());
+        }
+        let home = dir.join("home");
+        std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
+        let run = tokio::process::Command::new(dir.join("cargo/bin/rustup"))
+            .args(["toolchain", "install", release, "--profile", "minimal"])
+            .args(["--component", "clippy,rustfmt", "--no-self-update"])
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("HOME", &home)
+            .env("TMPDIR", &home)
+            .env("RUSTUP_HOME", dir.join("rustup"))
+            .env("CARGO_HOME", dir.join("cargo"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .output();
+        let out = tokio::time::timeout(INSTALL_LIMIT, run)
+            .await
+            .map_err(|_| "the install took too long".to_owned())?
+            .map_err(|e| format!("could not run rustup: {e}"))?;
+        let _ = std::fs::remove_dir_all(&home);
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            let why = err
+                .trim()
+                .lines()
+                .last()
+                .unwrap_or("")
+                .chars()
+                .take(300)
+                .collect::<String>();
+            return Err(format!("rustup could not install {release}: {why}"));
+        }
+        std::fs::write(&mark, release).map_err(|e| e.to_string())
+    }
+
     /// The mounts, `PATH` folders and variables for a job that uses `tools` (all of them ready).
-    /// The job's own writable home is `home`: caches go there.
-    pub fn job_tools(&self, tools: &[&str], home: &Path) -> JobTools {
+    /// The job's own writable home is `home`: caches go there. `rust`: the release a project asks
+    /// for ([`check_rust_channel`]), else the pinned one.
+    pub fn job_tools(&self, tools: &[&str], home: &Path, rust: Option<&str>) -> JobTools {
         let mut out = JobTools::default();
         for t in tools {
             let Some(p) = pin(t).filter(|p| self.ready(p)) else {
@@ -184,7 +251,11 @@ impl Toolchains {
                         "RUSTUP_HOME",
                         dir.join("rustup").display().to_string(),
                     );
-                    set(&mut out.env, "RUSTUP_TOOLCHAIN", p.version.to_owned());
+                    set(
+                        &mut out.env,
+                        "RUSTUP_TOOLCHAIN",
+                        rust.unwrap_or(p.version).to_owned(),
+                    );
                     set(&mut out.env, "RUSTUP_AUTO_INSTALL", "0".to_owned());
                     set(
                         &mut out.env,

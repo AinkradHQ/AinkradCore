@@ -12,18 +12,23 @@ fn programs_map_to_the_toolchain_that_runs_them() {
 }
 
 #[test]
-fn the_projects_rust_channel_is_stable_the_pin_or_refused() {
+fn the_projects_rust_channel_is_the_pin_a_stable_release_or_refused() {
     let dir = std::env::temp_dir().join(format!("tc-rust-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    assert_eq!(check_rust_channel(&dir), Ok(()), "no file");
+    assert_eq!(check_rust_channel(&dir), Ok(None), "no file");
     let set = |text: &str| std::fs::write(dir.join("rust-toolchain.toml"), text).unwrap();
     set("[toolchain]\nchannel = \"stable\"\ncomponents = [\"clippy\"]\n");
     assert_eq!(rust_channel(&dir).as_deref(), Some("stable"));
-    assert_eq!(check_rust_channel(&dir), Ok(()));
+    assert_eq!(check_rust_channel(&dir), Ok(None));
     set(&format!("[toolchain]\nchannel = '{RUST_TOOLCHAIN}'\n"));
-    assert_eq!(check_rust_channel(&dir), Ok(()));
-    set("[toolchain]\nchannel = \"nightly-2026-01-01\"\n");
-    assert!(check_rust_channel(&dir).unwrap_err().contains("nightly"));
+    assert_eq!(check_rust_channel(&dir), Ok(None));
+    // 2026-12-03: the repo's own 1.99.1 is installed beside the pin, not refused.
+    set("[toolchain]\nchannel = \"1.99.1\"\n");
+    assert_eq!(check_rust_channel(&dir), Ok(Some("1.99.1".to_owned())));
+    for bad in ["nightly-2026-01-01", "beta", "1.99.1;rm", "2.0.0", "1..2"] {
+        set(&format!("[toolchain]\nchannel = \"{bad}\"\n"));
+        assert!(check_rust_channel(&dir).is_err(), "{bad}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -55,7 +60,7 @@ fn a_job_sees_installs_read_only_and_its_caches_in_its_own_home() {
     let node = pin("node").unwrap();
     std::fs::create_dir_all(tc.dir(node)).unwrap();
     std::fs::write(tc.dir(node).join(".ok"), "x").unwrap();
-    let got = tc.job_tools(&["node", "go"], Path::new("/h"));
+    let got = tc.job_tools(&["node", "go"], Path::new("/h"), None);
     assert_eq!(got.ro, vec![tc.dir(node)], "go is not installed");
     assert_eq!(got.path, vec![tc.dir(node).join("bin")]);
     assert!(

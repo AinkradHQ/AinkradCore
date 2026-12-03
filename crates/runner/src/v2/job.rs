@@ -198,14 +198,21 @@ impl JobDriver {
         }
         tools.sort_unstable();
         tools.dedup();
-        if tools.contains(&"rust") {
-            toolchains::check_rust_channel(&root).map_err(invalid)?;
-        }
+        let rust = match tools.contains(&"rust") {
+            true => toolchains::check_rust_channel(&root).map_err(invalid)?,
+            false => None,
+        };
         for t in &tools {
             self.toolchains
                 .ensure(t)
                 .await
                 .map_err(|e| internal(format!("installing {t}: {e}")))?;
+        }
+        if let Some(r) = &rust {
+            self.toolchains
+                .ensure_rust_release(r)
+                .await
+                .map_err(|e| internal(format!("installing Rust {r}: {e}")))?;
         }
         let job_dir = self.cfg.state.join("jobs").join(&req.job);
         let _ = std::fs::remove_dir_all(&job_dir);
@@ -241,7 +248,7 @@ impl JobDriver {
             }
         }
         .map_err(|e| internal(e.to_string()))?;
-        let job_tools = self.toolchains.job_tools(&tools, &home);
+        let job_tools = self.toolchains.job_tools(&tools, &home, rust.as_deref());
         // Secrets: redeemed once, held in memory, masked in the output.
         let mut redactor = Redactor::new();
         let mut secrets = Vec::new();

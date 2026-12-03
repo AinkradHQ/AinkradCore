@@ -378,3 +378,19 @@ fn a_session_is_never_pinned_to_a_paused_degraded_or_offline_runner() {
     assert_eq!(pin_refusal(&hw, "o"), Some("offline"));
     assert_eq!(pin_refusal(&hw, "gone"), Some("offline"));
 }
+
+/// A Full access build stays on the Core host while it has room, even with a session per core
+/// (a two-core host), and leaves once the host is pegged or busy now.
+#[test]
+fn a_full_access_build_stays_on_a_core_host_with_room() {
+    let core =
+        |f: fn(&mut HwView)| vec![with(hw("core", HwKind::Core), f), hw("r1", HwKind::Runner)];
+    assert!(builds_here(&core(|h| {
+        cap(h).cores = 2;
+        h.sessions = 2;
+    })));
+    assert!(!builds_here(&core(|h| h.sustained_full = true)));
+    assert!(!builds_here(&core(|h| cap(h).cpu_pct = 95)));
+    assert!(!builds_here(&core(|h| h.online = false)));
+    assert!(!builds_here(&[hw("r1", HwKind::Runner)]));
+}

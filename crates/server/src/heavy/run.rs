@@ -145,12 +145,31 @@ fn base_of(s: &Start) -> PathBuf {
 
 /// Places the job. A job for the Core, started from a shim, is not a job at all (`Local`): the
 /// command already is on the Core. A task run configuration runs on the Core's own runner.
+/// Whether `session` runs in Full access (`policy.mode`).
+async fn full_access(pool: &sqlx::SqlitePool, session: &str) -> Result<bool, sqlx::Error> {
+    let mode: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT json_extract(policy, '$.mode') FROM core_agent_sessions WHERE id = ?",
+    )
+    .bind(session)
+    .fetch_optional(pool)
+    .await?;
+    Ok(mode.flatten().as_deref() == Some("full_access"))
+}
+
 pub async fn start(app: &App, s: Start) -> Result<Started, sqlx::Error> {
     let mut views = view::views(app).await?;
     // M8: a job that carries secrets never goes to a plain paired runner, only to the Core or the
     // attested This Mac (no per-runner opt-in exists yet).
     if !s.secrets.is_empty() {
         views.retain(|v| v.kind != ainkrad_proto::v2::HwKind::Runner);
+    }
+    // A Full access session installs its own tools, so its builds stay with it while its host has room.
+    if s.run_config.is_none()
+        && crate::hardware::place::builds_here(&views)
+        && let Some(session) = &s.session
+        && full_access(&app.pool, session).await?
+    {
+        return Ok(Started::Local("room_here".to_owned()));
     }
     let placed = place_job(&views, &need_of(&s.row), &s.project.to_string());
     let on_core = matches!(

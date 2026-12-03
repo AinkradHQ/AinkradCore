@@ -21,7 +21,13 @@ fn writable(spec: &Spec) -> Vec<PathBuf> {
         .into_iter()
         .cloned()
         .chain(
-            ["AINKRAD_SANDBOX_TMP", "AINKRAD_SANDBOX_SECRETS"].map(|k| PathBuf::from(env(spec, k))),
+            // `AINKRAD_SANDBOX_HOME`: a Full access session's own home, where it installs its tools.
+            [
+                "AINKRAD_SANDBOX_TMP",
+                "AINKRAD_SANDBOX_SECRETS",
+                "AINKRAD_SANDBOX_HOME",
+            ]
+            .map(|k| PathBuf::from(env(spec, k))),
         )
         .filter(|p| p.is_absolute() && p.exists())
         .collect()

@@ -133,8 +133,14 @@ fn follow(frames: impl BufRead, out: &mut impl Write, err: &mut impl Write) -> O
             _ => {}
         }
     }
+    // Said either way (2026-12-03): a silent fallback ended in "command not found" on a host with no
+    // such tool, and the AI read it as a broken machine for the person to fix.
     Outcome::Local {
-        note: started.then_some("ainkrad: the runner was lost; running the command here"),
+        note: Some(if started {
+            "ainkrad: the runner was lost; running the command here"
+        } else {
+            "ainkrad: the other machine could not start it; running the command here"
+        }),
     }
 }
 
@@ -537,10 +543,10 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_that_ends_early_falls_back_and_says_so_only_after_the_start() {
-        assert_eq!(
-            frames(&[json!({"t": "state", "state": "syncing"})]).0,
-            Outcome::Local { note: None }
+    fn a_stream_that_ends_early_falls_back_and_says_why() {
+        let before = frames(&[json!({"t": "state", "state": "syncing"})]).0;
+        assert!(
+            matches!(before, Outcome::Local { note: Some(n) } if n.contains("could not start"))
         );
         let after = frames(&[json!({"t": "state", "state": "running"})]).0;
         assert!(matches!(after, Outcome::Local { note: Some(_) }));
