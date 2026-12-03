@@ -277,6 +277,27 @@ async fn sessions_list_read_and_replay_their_transcript_by_seq() {
     );
 }
 
+/// Try Again on a failed session restarts it with the proof of that request: an ended session's
+/// proof was dropped, and its restart was refused "agent elevation missing" (2026-12-03).
+#[tokio::test]
+async fn resuming_a_failed_session_holds_the_proof_its_restart_needs() {
+    let fx = fx().await;
+    let vm = super::secrets::runner(&fx, "vm").await;
+    let s = stored(&fx, &vm.id).await;
+    sqlx::query(
+        "UPDATE core_agent_sessions SET state = 'ended', outcome = '{\"kind\":\"failed\"}' WHERE id = ?",
+    )
+    .bind(&s.id)
+    .execute(&fx.app.pool)
+    .await
+    .unwrap();
+    assert!(!crate::agents::holds_proof(&fx.app, &s.id));
+    let resume = format!("/api/v1/agent-sessions/{}/resume", s.id);
+    let r = call(&fx, &fx.dev, Method::POST, &resume, Value::Null).await;
+    assert_eq!(r.0, StatusCode::OK, "{}", r.1);
+    assert!(crate::agents::holds_proof(&fx.app, &s.id));
+}
+
 /// Review M1's lesson for the new writes: refusals a caller can repeat at will are counted,
 /// not written to the permanent audit log.
 #[tokio::test]
