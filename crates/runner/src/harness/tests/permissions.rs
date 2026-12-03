@@ -28,7 +28,8 @@ fn the_policy_decides_what_goes_ahead() {
     let ask = Policy::default();
     assert_eq!(ask.mode, PermissionMode::Ask);
     assert!(!ok(&ex, &ask, "Write", write("/w/run-7/a.txt")));
-    assert!(!ok(&ex, &ask, "Read", json!({"file_path": "a.txt"})));
+    // Reading never asks (2026-12-02): `reading_goes_ahead_without_asking`.
+    assert!(ok(&ex, &ask, "Read", json!({"file_path": "a.txt"})));
     // The Citadel MCP tools are scoped by the run token, so they always go ahead (E4.2).
     assert!(ok(&ex, &ask, "mcp__citadel__comment", json!({"body": "x"})));
     assert!(ok(&ex, &ask, "citadel_transition", json!({})));
@@ -50,7 +51,6 @@ fn the_policy_decides_what_goes_ahead() {
         json!({"command": "citadel issue list", "patterns": ["rm -rf /tmp/a"]}),
         json!({"command": "rm -rf /tmp/a", "patterns": ["citadel issue list"]}),
         json!({"command": ["citadel", "issue", 5], "patterns": ["citadel issue list"]}),
-        json!({"patterns": ["jq .title"]}),
         json!({"patterns": []}),
     ] {
         assert!(!ok(&ex, &ask, "bash", bad.clone()), "{bad}");
@@ -61,7 +61,7 @@ fn the_policy_decides_what_goes_ahead() {
         "bash",
         json!({"patterns": ["citadel issue list", "jq .title"]})
     ));
-    assert!(!ok(&ex, &ask, "Read", json!({"command": cli})));
+    assert!(!ok(&ex, &ask, "Write", json!({"command": cli})));
     assert!(!ok(
         &ex,
         &ask,
@@ -83,7 +83,7 @@ fn the_policy_decides_what_goes_ahead() {
     ));
     assert!(!ok(&ex, &edits, "Write", write("/w/run-7/../run-8/x")));
     assert!(!ok(&ex, &edits, "Write", write("/etc/passwd")));
-    assert!(!ok(&ex, &edits, "Bash", json!({"command": "ls"})));
+    assert!(!ok(&ex, &edits, "Bash", json!({"command": "make"})));
 
     let listed = policy(
         PermissionMode::Ask,
@@ -134,7 +134,7 @@ fn the_policy_decides_what_goes_ahead() {
     ex.sandboxed = true;
     assert!(ok(&ex, &sandboxed, "Bash", bash("rm -rf /tmp/x")));
     assert!(
-        !ok(&ex, &ask, "Bash", bash("ls")),
+        !ok(&ex, &ask, "Bash", bash("make")),
         "a sandboxed runner still asks by policy"
     );
 }
@@ -288,10 +288,9 @@ fn a_chain_goes_ahead_when_every_part_is_allowed() {
     ] {
         assert!(!ok("Bash", refused), "{refused}");
     }
-    assert!(
-        !ok("commandExecution", "git status; cat a"),
-        "cat is Bash's only"
-    );
+    // Reading never asks (2026-12-02), in every harness's shell: `cat` needs no rule there now.
+    assert!(ok("commandExecution", "git status; cat a"));
+    assert!(!ok("commandExecution", "git status; npm run x"));
     // A simple command matches word for word too.
     assert!(!ok("Bash", "npm run x"));
     assert!(!ok("Bash", "git statusx"));
@@ -544,12 +543,13 @@ fn a_rule_never_covers_a_destructive_or_wrapped_call_on_either_path() {
             "commandExecution",
             "bash -lc 'rm -rf ~' x",
         ),
+        // (Not `ls`: reading goes ahead without any rule since 2026-12-02.)
         (
             "commandExecution:bash -lc",
             "commandExecution",
-            "bash -lc ls",
+            "bash -lc make",
         ),
-        ("Bash:sh -c", "Bash", "sh -c ls"),
+        ("Bash:sh -c", "Bash", "sh -c make"),
         ("Bash:env", "Bash", "env ls"),
         ("Bash:xargs", "Bash", "xargs ls"),
         ("Bash:python3 -c", "Bash", "python3 -c x"),
@@ -689,8 +689,13 @@ fn unusable_rules_warn_once_and_a_bare_shell_entry_is_explicit_full_auto() {
     ));
     // Not for another tool, and never as a rule an agent-created "allow for this issue" can store.
     assert!(
-        ex.decide(&full, "commandExecution", &json!({"command": "ls"}), cwd)
-            .is_err()
+        ex.decide(
+            &full,
+            "commandExecution",
+            &json!({"command": "rm -rf x"}),
+            cwd
+        )
+        .is_err()
     );
     for bare in ["Bash", "bash", "commandExecution"] {
         assert!(
@@ -705,4 +710,55 @@ fn unusable_rules_warn_once_and_a_bare_shell_entry_is_explicit_full_auto() {
         ex.decide(&p, "Bash", &json!({"command": "make test-once-a"}), cwd)
             .is_err()
     );
+}
+
+/// 2026-12-02: reading never asks. The read-only shell commands and file tools go ahead in the
+/// default policy; anything that writes, runs, leaves the run's directory or redirects still asks.
+#[test]
+fn reading_goes_ahead_without_asking() {
+    let ex = HarnessExecutor::new(PathBuf::from("/w"), PathBuf::from("/c"));
+    let cwd = Path::new("/w/run-7");
+    let ask = Policy::default();
+    let bash = |c: &str| ex.decide(&ask, "Bash", &json!({"command": c}), cwd).is_ok();
+    for c in [
+        "ls -la",
+        "pwd",
+        "git status --short",
+        "git log --oneline -20 | head -5",
+        "grep -rnI -E \"draft\" --include='*.rs' crates | head -30",
+        "sed -n 140,276p crates/server/src/run_spec.rs",
+        "cd AinkradCoreApp && git log --oneline | head -3",
+        "wc -l a.rs b.rs; cat README.md",
+        "find . -name '*.swift' | sort | head",
+    ] {
+        assert!(bash(c), "{c} should go ahead");
+    }
+    for c in [
+        "git push",
+        "git commit -m x",
+        "git branch feature",
+        "cargo test",
+        "cat /etc/passwd",
+        "cat ../other/secret",
+        "cd .. && ls",
+        "cd /tmp && ls",
+        "ls > out.txt",
+        "find . -delete",
+        "sed -i s/a/b/ f.rs",
+        "sort -o out a",
+        "git diff --output=x",
+        "ls; rm -rf x",
+        "grep x a | sh",
+        "python3 tool.py",
+    ] {
+        assert!(!bash(c), "{c} should ask");
+    }
+    let tool = |t: &str, input: Value| ex.decide(&ask, t, &input, cwd).is_ok();
+    assert!(tool("Read", json!({"file_path": "src/a.rs"})));
+    assert!(tool("Grep", json!({"pattern": "fn main"})));
+    assert!(tool("Glob", json!({"pattern": "**/*.rs"})));
+    assert!(!tool("Read", json!({"file_path": "/etc/passwd"})));
+    assert!(!tool("Read", json!({"file_path": "../x"})));
+    assert!(!tool("Write", json!({"file_path": "/w/run-7/a.txt"})));
+    assert!(!tool("Edit", json!({"file_path": "a.txt"})));
 }

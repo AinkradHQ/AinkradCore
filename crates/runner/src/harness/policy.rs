@@ -60,12 +60,23 @@ impl HarnessExecutor {
                 warn_unusable_rule(entry);
             }
         }
-        let rules: Vec<Vec<String>> = (policy.allow.iter())
+        let mut rules: Vec<Vec<String>> = (policy.allow.iter())
             .filter_map(|entry| rule_prefix(entry, tool))
             .collect();
+        // Reading never asks (Ahmed, 2026-12-02): a shell's read-only commands are allowed as
+        // if listed, through the same allowlist and guards as any rule (`covers`).
+        if SHELLS.contains(&tool) {
+            rules.extend(
+                READ_ONLY
+                    .iter()
+                    .map(|r| r.split(' ').map(str::to_owned).collect()),
+            );
+        }
         // A shell's harmless waits (`sleep`, `date`) need no rule; another tool's need one.
         let chain = !rules.is_empty() || SHELLS.contains(&tool);
-        let listed = policy.allow.iter().any(|entry| allows(entry, tool, input))
+        // The read-only file tools go ahead too, inside the run's directory (checked below).
+        let listed = READ_TOOLS.contains(&tool)
+            || policy.allow.iter().any(|entry| allows(entry, tool, input))
             || (chain
                 && commands_of(input)
                     .is_some_and(|all| all.iter().all(|c| chain_allowed(&rules, c))));
@@ -76,8 +87,9 @@ impl HarnessExecutor {
         }
         // A listed read-only tool may look outside the run's directory when the policy already
         // allows a whole shell, which could read the same file anyway.
-        if listed
-            && READ_TOOLS.contains(&tool)
+        // (Only one the policy lists: an unlisted one reads inside the run's directory.)
+        if READ_TOOLS.contains(&tool)
+            && policy.allow.iter().any(|entry| allows(entry, tool, input))
             && policy.allow.iter().any(|e| SHELLS.contains(&e.as_str()))
         {
             return Ok(());
@@ -169,6 +181,33 @@ const SHELLS: [&str; 3] = ["Bash", "commandExecution", "bash"];
 /// The read-only file tools: Claude's and OpenCode's.
 const READ_TOOLS: [&str; 8] = ["Read", "Glob", "Grep", "LS", "read", "glob", "grep", "list"];
 
+/// The shell commands that only read, allowed without a rule (2026-12-02). Each is still a
+/// prefix that `covers` checks against the safe-command list, its guards (`find -exec`,
+/// `sort -o`, `git diff --output`, a `sed` script that writes) and its file operands (inside the
+/// run's directory). `git branch` is left out: with a name it makes a branch.
+const READ_ONLY: [&str; 20] = [
+    "git status",
+    "git diff",
+    "git log",
+    "git show",
+    "git rev-parse",
+    "ls",
+    "cat",
+    "head",
+    "tail",
+    "wc",
+    "grep",
+    "rg",
+    "find",
+    "sed",
+    "sort",
+    "uniq",
+    "diff",
+    "tree",
+    "pwd",
+    "jq",
+];
+
 /// The longest `sleep` that goes ahead without a rule: an agent polling a background job.
 const MAX_SLEEP_SECS: f64 = 300.0;
 
@@ -233,14 +272,21 @@ fn unlooped(ps: Vec<Vec<Vec<String>>>) -> Option<Vec<Vec<Vec<String>>>> {
     (at == In::Nothing).then_some(out)
 }
 
-/// Whether `stage` is harmless on its own: `true`, `date` printing the time (`+<format>`, `-u`),
-/// or `sleep` of at most [`MAX_SLEEP_SECS`] (seconds, or with an `s` or `m` suffix).
+/// Whether `stage` is harmless on its own: `true`, `cd` into a folder of the run's directory,
+/// `date` printing the time (`+<format>`, `-u`), or `sleep` of at most [`MAX_SLEEP_SECS`] (seconds, or with an `s` or `m` suffix).
 fn harmless(stage: &[String]) -> bool {
     let Some((name, args)) = stage.split_first() else {
         return false;
     };
     match (name.as_str(), args) {
         ("true", []) => true,
+        // Into a folder of the run's directory: what follows still reads only inside it.
+        ("cd", [dir]) => {
+            !dir.is_empty()
+                && !dir.starts_with(['/', '~', '-'])
+                && !dir.contains(['$', '`', '\\'])
+                && !dir.split('/').any(|p| p == "..")
+        }
         ("date", _) => args.iter().all(|a| a.starts_with('+') || a == "-u"),
         ("sleep", [secs]) => {
             let (n, unit) = match secs.strip_suffix('m') {

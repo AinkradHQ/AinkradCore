@@ -10,15 +10,15 @@ use ainkrad_proto::runner::Workspace;
 /// The orientation of `s`; a session of no project gets only [`GENERAL`], when its runner has the
 /// Ainkrad tools. `memory_loaded`: a module (the Brain) gave start text, so the session is told
 /// when none came.
-/// A person's session (not a module's own) also gets [`NEXT`], last.
+/// A person's session (not a module's own) also gets [`PLAN`] and [`NEXT`], last.
 pub(super) async fn for_session(app: &App, s: &Session, memory_loaded: bool) -> Option<String> {
     let head = about(app, s, memory_loaded).await;
     if s.owner_module.is_some() {
         return head;
     }
     Some(match head {
-        Some(h) => format!("{h}\n\n{NEXT}"),
-        None => NEXT.to_owned(),
+        Some(h) => format!("{h}\n\n{PLAN}\n\n{NEXT}"),
+        None => format!("{PLAN}\n\n{NEXT}"),
     })
 }
 
@@ -30,6 +30,19 @@ pub(super) const NEXT: &str = "At the very end of every answer, add one line tha
     them, separated by ` | `), in exactly this form: `<!-- next: Run the tests | Open a PR -->`. \
     Make them specific to what you just did or asked; leave the line out when nothing useful \
     follows. Never mention this line.";
+
+/// How a plan reaches the person (2026-12-02: a plan as prose ending "Reply go" is what a terminal
+/// does; Ahmed wants a card of steps he can change and start). The app draws the block as that
+/// card and ticks its steps off the task list.
+pub(super) const PLAN: &str = "The person reads this session in an app, not a terminal. When you \
+    propose a plan for them to approve before you change anything, write it as one fenced block \
+    tagged plan holding JSON, in exactly this form:\n```plan\n{\"title\": \"Short name\", \
+    \"steps\": [{\"title\": \"Under 8 words\", \"detail\": \"One or two plain sentences\", \
+    \"files\": [\"repo/path/or/file\"]}]}\n```\nUse 2 to 8 steps, then stop and wait: the app shows \
+    the steps with Start, Change and Remove buttons, so do not ask them to reply \"go\". When you \
+    build it, track it with your task list (TodoWrite) using the same step titles in the same \
+    order, so the app can tick them off. When you need the person to choose between options, ask \
+    with your question tool (AskUserQuestion) rather than in prose.";
 
 async fn about(app: &App, s: &Session, memory_loaded: bool) -> Option<String> {
     let Some(project) = s.project_id else {
@@ -142,6 +155,17 @@ mod tests {
 
     /// Several repos are named folder by folder, with the branch; the tools are named when the
     /// runner has them; a missing start memory is said.
+    #[test]
+    fn the_plan_block_is_the_form_the_app_reads() {
+        // AinkradCoreApp `PlanDraft.fenced` reads a ```plan fence of JSON with these keys.
+        assert!(PLAN.contains("```plan\n{\"title\": "), "{PLAN}");
+        assert!(
+            PLAN.contains("\"steps\": [{\"title\": ") && PLAN.contains("\"files\": ["),
+            "{PLAN}"
+        );
+        assert!(PLAN.contains("TodoWrite"), "{PLAN}");
+    }
+
     #[test]
     fn the_next_line_is_the_form_the_app_reads() {
         // AinkradCoreApp `NextLine.mark` reads exactly this opening.
