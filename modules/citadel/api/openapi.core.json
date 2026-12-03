@@ -20393,7 +20393,7 @@
                 }
               }
             },
-            "description": "A `lost` or `interrupted` session is started again on its runner, continuing the harness's own session, with fresh leases (audited as `agent.resumed`). 409 `not_resumable` otherwise"
+            "description": "A `lost` or `interrupted` session, or one that ended at its token cap or failed, is started again on its runner, continuing the harness's own session, with fresh leases (audited as `agent.resumed`). 409 `not_resumable` otherwise"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"

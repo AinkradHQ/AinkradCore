@@ -829,10 +829,10 @@ async fn a_session_keeps_the_origin_the_core_stamped_and_its_actions_read_ai_ses
     assert_ne!(r.0, StatusCode::CREATED, "{}", r.1);
 }
 
-/// A session that ended at its token cap can be continued (2026-12-03: the card's Continue); any
-/// other end stays ended.
+/// A session that ended at its token cap or failed can be continued (2026-12-03: Continue, Try
+/// Again); one the person stopped stays ended.
 #[tokio::test]
-async fn a_session_ended_at_its_token_cap_reopens_and_others_do_not() {
+async fn a_capped_or_failed_session_reopens_and_a_stopped_one_does_not() {
     let fx = fx().await;
     let vm = super::secrets::runner(&fx, "vm").await;
     let end = |outcome: &'static str, id: String| {
@@ -856,7 +856,14 @@ async fn a_session_ended_at_its_token_cap_reopens_and_others_do_not() {
     let failed = stored(&fx, &vm.id).await;
     end(r#"{"kind":"failed","reason":"x"}"#, failed.id.clone()).await;
     assert!(
-        !store::reopen(&fx.app.pool, &failed.id, "2026-12-03T07:00:00Z")
+        store::reopen(&fx.app.pool, &failed.id, "2026-12-03T07:00:00Z")
+            .await
+            .unwrap()
+    );
+    let stopped = stored(&fx, &vm.id).await;
+    end(r#"{"kind":"cancelled"}"#, stopped.id.clone()).await;
+    assert!(
+        !store::reopen(&fx.app.pool, &stopped.id, "2026-12-03T07:00:00Z")
             .await
             .unwrap()
     );
