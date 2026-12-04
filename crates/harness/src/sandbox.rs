@@ -506,6 +506,18 @@ fn compile(program: &OsStr, args: &[String], spec: &Spec) -> io::Result<Command>
                 c.args(["--ro-bind", p, p]);
             }
         }
+        // The private tmp is `/tmp` too (2026-12-03): tools that hard-code `/tmp` write to the
+        // session's disk-backed folder, removed with the session, not to an unsized RAM root.
+        // Only when none of the session's own paths lives under the host's `/tmp`: mounting over
+        // them would hide them, or leave a writable stand-in where the host path was.
+        let tmp = PathBuf::from(env(spec, "AINKRAD_SANDBOX_TMP"));
+        let own_in_tmp = writable(spec)
+            .iter()
+            .chain([&spec.instructions, &spec.mcp_config].into_iter().flatten())
+            .any(|p| p.starts_with("/tmp"));
+        if tmp.is_absolute() && tmp.exists() && !own_in_tmp {
+            c.arg("--bind").arg(&tmp).arg("/tmp");
+        }
         for p in writable(spec) {
             c.arg("--bind").arg(&p).arg(&p);
         }

@@ -192,6 +192,8 @@ impl AgentConfig {
 pub trait Sandbox: Send + Sync {
     /// Shown in logs and the session's `started` entry.
     fn name(&self) -> &'static str;
+    /// Removes what the sandbox kept for an ended session (its private tmp). Nothing by default.
+    fn forget(&self, _session: &str) {}
     /// The isolation this sandbox provides. A session whose `min_isolation` it does not meet is
     /// refused before anything starts; the weakest tier is the default, so a sandbox that forgets
     /// to say is never trusted with more than nothing.
@@ -259,6 +261,7 @@ trait Harness: Send + Sync {
     ) -> Fut<'a, Result<PathBuf, String>>;
     fn cleanup_agent_workspace<'a>(&'a self, session: &'a str, generation: i64) -> Fut<'a, ()>;
     fn discard_agent_workspaces(&self, name: &str, prefix: bool, keep: &[String]);
+    fn forget_agent_session(&self, session: &str);
     fn set_mirror_upstream(&self, up: crate::workspace::relay::Upstream);
     fn set_job_shims(&self, socks: Arc<super::jobsock::JobSocks>, bin: PathBuf);
     fn set_session_folder(&self, session: &str, folder: Option<PathBuf>);
@@ -308,6 +311,9 @@ impl<E: Executor> Harness for E {
     }
     fn discard_agent_workspaces(&self, name: &str, prefix: bool, keep: &[String]) {
         Executor::discard_agent_workspaces(self, name, prefix, keep);
+    }
+    fn forget_agent_session(&self, session: &str) {
+        Executor::forget_agent_session(self, session);
     }
     fn set_mirror_upstream(&self, up: crate::workspace::relay::Upstream) {
         Executor::set_mirror_upstream(self, up);
@@ -384,6 +390,8 @@ struct Live {
     /// A stop arrived: nothing of this run may start after it (a gateway still being opened, a
     /// harness not yet started). Cleared by the next start.
     stopped: bool,
+    /// The stop asked to discard unsaved work (`AgentStop::discard`).
+    discard: bool,
     /// The run was started with a gateway grant, whether or not its gateway is open yet.
     granted: bool,
     /// An `agent.limit` that arrived before the gateway opened: applied when it is installed.
@@ -762,6 +770,7 @@ impl AgentDriver {
             gateway: None,
             front: None,
             stopped: false,
+            discard: false,
             granted: false,
             pending_limit: None,
             reports: gw::Reports::default(),
@@ -1000,6 +1009,7 @@ impl AgentDriver {
         // The folder goes next: keep what the session wrote for a last import (`agent.docs` serves it).
         self.keep_final_docs(&session, self.harness.work_dir(&job))
             .await;
+        let forget = self.may_forget(&session, &outcome).await;
         self.harness.cleanup_agent_workspace(&session, run).await;
         drop(delivered);
         // A refreshed lent login reaches the Core before the end does (review item 3): the
@@ -1008,6 +1018,43 @@ impl AgentDriver {
             home.finish().await;
         }
         self.end(&session, outcome);
+        if forget {
+            self.forget_ended(&session);
+        }
+    }
+
+    /// Whether the session's copies may go at its end (2026-12-03: "the session should not end
+    /// while it holds uncommitted or unfinished work", and a clean end leaves nothing behind): a
+    /// clean end (succeeded, or cancelled by a stop) whose repos hold no unsaved work, or whose stop
+    /// discarded it. A failure or a token cap keeps everything for Try Again. Read before the
+    /// cleanup, which moves the folder.
+    async fn may_forget(&self, session: &str, outcome: &Outcome) -> bool {
+        if !matches!(outcome, Outcome::Succeeded | Outcome::Cancelled { .. }) {
+            return false;
+        }
+        let discard = self
+            .sessions
+            .lock()
+            .unwrap()
+            .get(session)
+            .is_some_and(|l| l.discard);
+        if discard {
+            return true;
+        }
+        let Ok(root) = self.folder_of(session) else {
+            return false; // no folder known: nothing is judged clean
+        };
+        tokio::task::spawn_blocking(move || git_state::unsaved_in(&root).is_empty())
+            .await
+            .unwrap_or(false)
+    }
+
+    /// Deletes everything the ended session left on this runner: its repo copies (saved ones too),
+    /// its folder in the canonical workspace, its config and its private tmp.
+    fn forget_ended(&self, session: &str) {
+        self.harness.forget_agent_session(session);
+        self.sandbox.forget(session);
+        tracing::info!(session, "the ended session's files were removed");
     }
 
     /// Redeems `req`'s lent login (if any) and writes it into a home of this session alone. The
@@ -1312,6 +1359,7 @@ impl AgentDriver {
             // Closed before the harness is signalled: a stopped session can spend nothing more.
             // The marker keeps a start that is still redeeming its lease from going on after it.
             live.stopped = true;
+            live.discard = req.discard;
             live.gateway = None;
             live.front = None;
             live.run
@@ -1363,8 +1411,12 @@ impl AgentDriver {
                 let _ = task.await;
             }
             me.harness.session_env(run, None);
+            let forget = me.may_forget(&session, &outcome).await;
             me.harness.cleanup_agent_workspace(&session, run).await;
             me.end(&session, outcome);
+            if forget {
+                me.forget_ended(&session);
+            }
         });
     }
 
@@ -1653,6 +1705,7 @@ fn reload(cfg: &AgentConfig) -> HashMap<String, Live> {
             gateway: None,
             front: None,
             stopped: false,
+            discard: false,
             granted: false,
             pending_limit: None,
             reports: gw::Reports::default(),

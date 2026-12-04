@@ -12719,6 +12719,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Discard the session's unsaved work (changed or new files, commits no remote has). Without\nit, a session that holds any is not stopped: 409 `unsaved_work`.",
+            "in": "query",
+            "name": "discard",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -12730,7 +12739,7 @@
                 }
               }
             },
-            "description": "Its tool call in flight finishes, then it ends (killed after the runner's grace; audited as `agent.cancelled`)"
+            "description": "Its tool call in flight finishes, then it ends (killed after the runner's grace; audited as `agent.cancelled`). A clean end deletes its copies on the runner. 409 `unsaved_work` when its repos hold changed or new files or commits no remote has, unless `discard`"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -13066,6 +13075,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Discard the session's unsaved work (changed or new files, commits no remote has). Without\nit, a session that holds any is not stopped: 409 `unsaved_work`.",
+            "in": "query",
+            "name": "discard",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -13077,7 +13095,7 @@
                 }
               }
             },
-            "description": "Its harness is killed now and its delivered secrets removed (audited as `agent.killed`). A module's session: `admin` only, the break-glass stop when the module's own routes cannot"
+            "description": "Its harness is killed now and its delivered secrets removed (audited as `agent.killed`). A module's session: `admin` only, the break-glass stop when the module's own routes cannot. 409 `unsaved_work` as for a cancel"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"

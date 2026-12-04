@@ -282,6 +282,12 @@ fn apply_policy(policy: &Policy, env: &mut Vec<(String, String)>) -> Result<(), 
 }
 
 impl Sandbox for ProcessSandbox {
+    fn forget(&self, session: &str) {
+        if ainkrad_proto::v2::valid_session_id(session) {
+            let _ = std::fs::remove_dir_all(self.state.join("private-tmp").join(session));
+        }
+    }
+
     fn name(&self) -> &'static str {
         if cfg!(target_os = "macos") {
             "seatbelt"

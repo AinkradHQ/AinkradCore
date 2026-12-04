@@ -878,3 +878,40 @@ fn the_sandbox_reads_etc_alternatives_but_never_all_of_etc() {
             .all(|p| p.starts_with("/etc/") && *p != "/etc/")
     );
 }
+
+/// `/tmp` inside is the session's private tmp (2026-12-03), when that lives outside the host's
+/// `/tmp`: a file a tool writes to `/tmp` lands there.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn tmp_inside_is_the_sessions_private_tmp() {
+    if !mechanism_available() {
+        return;
+    }
+    // Every path of the session outside the host's `/tmp`, as on a real runner.
+    let (root, mut spec) = fixture("slashtmp");
+    let base = std::env::current_dir()
+        .unwrap()
+        .join(format!("target/slashtmp-{}", std::process::id()));
+    for d in ["work", "config", "tmp"] {
+        std::fs::create_dir_all(base.join(d)).unwrap();
+    }
+    spec.cwd = base.join("work");
+    spec.config_dir = base.join("config");
+    for (k, v) in spec.env.iter_mut() {
+        if k == "AINKRAD_SANDBOX_TMP" {
+            *v = base.join("tmp").into();
+        }
+    }
+    let (status, out) = run(&spec, "/bin/sh", "echo hi > /tmp/probe").await;
+    assert_eq!(status, Some(0), "{out}");
+    assert_eq!(
+        std::fs::read_to_string(base.join("tmp/probe")).unwrap(),
+        "hi\n"
+    );
+    // A session whose folder is under the host's `/tmp` keeps the plain `/tmp`, and its folder.
+    let (_, plain) = fixture("slashtmp-plain");
+    let (status, out) = run(&plain, "/bin/sh", "echo ok > here").await;
+    assert_eq!(status, Some(0), "{out}");
+    let _ = std::fs::remove_dir_all(&base);
+    let _ = std::fs::remove_dir_all(&root);
+}

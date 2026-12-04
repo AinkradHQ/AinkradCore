@@ -34,10 +34,26 @@ pub struct RepoState {
     pub changed: u32,
     /// Files git does not track and does not ignore.
     pub untracked: u32,
+    /// Commits in no remote-tracking ref: work only this copy holds (2026-12-03). Absent from an
+    /// older runner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unpushed: Option<u32>,
     /// The repo could not be read safely (a link, a borrowed store, a filter in its config…):
     /// every other field is empty.
     #[serde(default)]
     pub unreadable: bool,
+}
+
+impl RepoState {
+    /// Holds work that would be lost with this copy: a changed or new file, a commit no remote has,
+    /// or a repo that could not be read (assumed to).
+    pub fn unsaved(&self) -> bool {
+        self.unreadable
+            || self.changed > 0
+            || self.untracked > 0
+            || self.unpushed.unwrap_or(0) > 0
+            || self.ahead.unwrap_or(0) > 0
+    }
 }
 
 /// Runner to Core: the repos of the folder, by `dir`, at most `MAX_REPOS`.

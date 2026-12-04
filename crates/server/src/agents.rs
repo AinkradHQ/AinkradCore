@@ -28,11 +28,11 @@ pub mod account_wipe;
 mod allocate;
 pub mod attach;
 mod bound;
-mod ending;
+pub(crate) mod ending;
 mod failover;
 pub mod gateway;
 pub mod history;
-mod launch;
+pub(crate) mod launch;
 pub mod lend;
 pub(crate) mod live;
 pub mod login;
@@ -614,6 +614,7 @@ pub async fn stop_module_session(app: &App, id: &str) -> Result<(), Refusal> {
         session: id.to_owned(),
         kill: false,
         turn: false,
+        discard: false,
     });
     let ev = ask(app, &s.runner, stop, app.agents.config.answer, Some(proof)).await?;
     store::apply(&app.pool, id, &ev, &app.clock.now()).await?;
@@ -1058,6 +1059,7 @@ async fn read(app: &App, s: &Session, cfg: &AgentsConfig, seen: &mut u64) -> Res
             session: s.id.clone(),
             kill: true,
             turn: false,
+            discard: false,
         });
         let proof = app.agents.elevated.lock().unwrap().get(&s.id).copied();
         let why = format!("the transcript reached {} entries", store::MAX_TRANSCRIPT);

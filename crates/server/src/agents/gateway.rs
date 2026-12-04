@@ -296,6 +296,7 @@ pub(super) async fn enforce(
             session: s.id.clone(),
             kill,
             turn: false,
+            discard: false,
         })
     };
     let answers = match s.gw_stopped_at {

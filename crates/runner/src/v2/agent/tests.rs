@@ -380,6 +380,7 @@ async fn two_agy_runs_never_share_the_one_mcp_link() {
             session: s.to_owned(),
             kill: true,
             turn: false,
+            discard: false,
         })
         .unwrap();
     }
@@ -402,6 +403,7 @@ async fn slots_split_the_capacity_per_harness() {
             session: s.to_owned(),
             kill: true,
             turn: false,
+            discard: false,
         })
         .unwrap();
     }
@@ -578,6 +580,7 @@ async fn a_sub_agent_and_an_approval_carry_their_own_times() {
         session: "as_a".into(),
         kill: true,
         turn: false,
+        discard: false,
     })
     .unwrap();
     let _ = std::fs::remove_dir_all(root);
@@ -593,6 +596,7 @@ async fn cancel_ends_after_the_grace_and_kill_at_once() {
         session: "as_a".into(),
         kill: true,
         turn: false,
+        discard: false,
     })
     .unwrap();
     until("kill teardown", || d.states()["as_a"] == AgentState::Ended).await;
@@ -600,6 +604,7 @@ async fn cancel_ends_after_the_grace_and_kill_at_once() {
         session: "as_b".into(),
         kill: false,
         turn: false,
+        discard: false,
     })
     .unwrap();
     until("the grace", || d.states()["as_b"] == AgentState::Ended).await;
@@ -617,6 +622,7 @@ async fn cancel_ends_after_the_grace_and_kill_at_once() {
             session: "as_a".into(),
             kill: true,
             turn: false,
+            discard: false,
         })
         .unwrap()
         .state,
@@ -702,6 +708,7 @@ async fn a_new_driver_reloads_a_running_session_as_interrupted_and_resumes_it() 
             session: "as_a".into(),
             kill: true,
             turn: false,
+            discard: false,
         })
         .unwrap();
     let _ = std::fs::remove_dir_all(root);
@@ -911,6 +918,7 @@ async fn a_kill_removes_the_secrets_and_a_reserved_variable_is_refused() {
         session: "as_a".into(),
         kill: true,
         turn: false,
+        discard: false,
     })
     .unwrap();
     until("removal", || !dir.exists()).await;
@@ -1229,6 +1237,7 @@ async fn a_running_session_is_ended_loudly_when_its_tier_goes_away_and_others_ar
         session: "as_plain".into(),
         kill: true,
         turn: false,
+        discard: false,
     })
     .unwrap();
     let _ = std::fs::remove_dir_all(root);
@@ -1275,6 +1284,7 @@ async fn a_session_that_needs_the_tier_only_through_a_field_or_the_legacy_flag_e
         session: "as_plain".into(),
         kill: true,
         turn: false,
+        discard: false,
     })
     .unwrap();
     let _ = std::fs::remove_dir_all(root);
@@ -1529,6 +1539,7 @@ async fn a_gateway_grant_gives_the_harness_a_socket_not_a_key_and_a_stop_closes_
         session: "as_gw".into(),
         kill: false,
         turn: false,
+        discard: false,
     })
     .unwrap();
     // The gateway is closed by the stop itself, before the harness has been signalled or ended.

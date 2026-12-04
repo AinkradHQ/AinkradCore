@@ -567,3 +567,58 @@ async fn a_repos_branch_changes_to_one_the_copy_holds() {
         (StatusCode::CONFLICT, Some("conflict"))
     );
 }
+
+/// A Full access session pushes as the person (2026-12-03): only their "Sign in with GitHub"
+/// connection's token is handed over, never a pasted token, and none once it is disabled.
+#[tokio::test]
+async fn a_session_gets_only_the_persons_github_sign_in_token() {
+    let (fx, ..) = shop().await;
+    let p = &fx.app.pool;
+    let sealer = SecretBox::new(&[7; 32]);
+    crate::store::settings::set(
+        p,
+        Key::SecretsMode,
+        Scope::Server,
+        "1",
+        super::super::BY,
+        NOW,
+    )
+    .await
+    .unwrap();
+    let reg = fx.app.connections.registry();
+    let who = Who {
+        workspace: 1,
+        by_device: &fx.dev.id,
+        actor: AuditActor::System,
+        now: NOW,
+    };
+    let token = || crate::agents::launch::github_token_of(p, &sealer, 1);
+    let made = |name: &'static str, method: &'static str, tok: &'static str| {
+        let new = NewConnection {
+            kind: "github",
+            name,
+            label: "GitHub",
+            auth_method: method,
+        };
+        let m = crate::connections::material::Material::new(tok, None, None).unwrap();
+        (new, m)
+    };
+    let (n, m) = made("pat", "token", "gh1pasted-7f3a9d41e0b2c8a6");
+    create(p, &sealer, reg, &n, &m, who).await.unwrap();
+    assert!(
+        token().await.is_none(),
+        "a pasted token is not the person's sign-in"
+    );
+    let (n, m) = made("me", "oauth", "gho_signin-7f3a9d41e0b2c8a6");
+    let c = create(p, &sealer, reg, &n, &m, who).await.unwrap();
+    assert_eq!(
+        token().await.as_deref().map(String::as_str),
+        Some("gho_signin-7f3a9d41e0b2c8a6")
+    );
+    sqlx::query("UPDATE core_connections SET disabled = 1 WHERE id = ?")
+        .bind(c.id)
+        .execute(p)
+        .await
+        .unwrap();
+    assert!(token().await.is_none(), "a disabled connection is not used");
+}
