@@ -237,6 +237,12 @@ public protocol APIProtocol: Sendable {
     /// - Remark: Generated from `#/paths//api/v1/chains/{id}/default/put(setDefaultChain)`.
     @available(*, deprecated)
     func setDefaultChain(_ input: Operations.SetDefaultChain.Input) async throws -> Operations.SetDefaultChain.Output
+    /// - Remark: HTTP `GET /api/v1/claude-profile`.
+    /// - Remark: Generated from `#/paths//api/v1/claude-profile/get(getClaudeProfile)`.
+    func getClaudeProfile(_ input: Operations.GetClaudeProfile.Input) async throws -> Operations.GetClaudeProfile.Output
+    /// - Remark: HTTP `PUT /api/v1/claude-profile`.
+    /// - Remark: Generated from `#/paths//api/v1/claude-profile/put(putClaudeProfile)`.
+    func putClaudeProfile(_ input: Operations.PutClaudeProfile.Input) async throws -> Operations.PutClaudeProfile.Output
     /// - Remark: HTTP `GET /api/v1/connection-apps/{kind}`.
     /// - Remark: Generated from `#/paths//api/v1/connection-apps/{kind}/get(getConnectionApp)`.
     func getConnectionApp(_ input: Operations.GetConnectionApp.Input) async throws -> Operations.GetConnectionApp.Output
@@ -628,6 +634,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /api/v1/push-token/kinds`.
     /// - Remark: Generated from `#/paths//api/v1/push-token/kinds/put(setPushKinds)`.
     func setPushKinds(_ input: Operations.SetPushKinds.Input) async throws -> Operations.SetPushKinds.Output
+    /// - Remark: HTTP `GET /api/v1/runner/claude-profiles/{sha256}`.
+    /// - Remark: Generated from `#/paths//api/v1/runner/claude-profiles/{sha256}/get(getRunnerClaudeProfile)`.
+    func getRunnerClaudeProfile(_ input: Operations.GetRunnerClaudeProfile.Input) async throws -> Operations.GetRunnerClaudeProfile.Output
     /// - Remark: HTTP `POST /api/v1/runner/jobs`.
     /// - Remark: Generated from `#/paths//api/v1/runner/jobs/post(runnerCreateJob)`.
     func runnerCreateJob(_ input: Operations.RunnerCreateJob.Input) async throws -> Operations.RunnerCreateJob.Output
@@ -1640,6 +1649,22 @@ extension APIProtocol {
         try await setDefaultChain(Operations.SetDefaultChain.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /api/v1/claude-profile`.
+    /// - Remark: Generated from `#/paths//api/v1/claude-profile/get(getClaudeProfile)`.
+    public func getClaudeProfile(headers: Operations.GetClaudeProfile.Input.Headers = .init()) async throws -> Operations.GetClaudeProfile.Output {
+        try await getClaudeProfile(Operations.GetClaudeProfile.Input(headers: headers))
+    }
+    /// - Remark: HTTP `PUT /api/v1/claude-profile`.
+    /// - Remark: Generated from `#/paths//api/v1/claude-profile/put(putClaudeProfile)`.
+    public func putClaudeProfile(
+        headers: Operations.PutClaudeProfile.Input.Headers = .init(),
+        body: Operations.PutClaudeProfile.Input.Body
+    ) async throws -> Operations.PutClaudeProfile.Output {
+        try await putClaudeProfile(Operations.PutClaudeProfile.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// - Remark: HTTP `GET /api/v1/connection-apps/{kind}`.
@@ -3017,6 +3042,17 @@ extension APIProtocol {
         try await setPushKinds(Operations.SetPushKinds.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// - Remark: HTTP `GET /api/v1/runner/claude-profiles/{sha256}`.
+    /// - Remark: Generated from `#/paths//api/v1/runner/claude-profiles/{sha256}/get(getRunnerClaudeProfile)`.
+    public func getRunnerClaudeProfile(
+        path: Operations.GetRunnerClaudeProfile.Input.Path,
+        headers: Operations.GetRunnerClaudeProfile.Input.Headers = .init()
+    ) async throws -> Operations.GetRunnerClaudeProfile.Output {
+        try await getRunnerClaudeProfile(Operations.GetRunnerClaudeProfile.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// - Remark: HTTP `POST /api/v1/runner/jobs`.

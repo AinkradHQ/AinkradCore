@@ -2998,6 +2998,56 @@ extension Components {
                 case sas
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ClaudeProfile`.
+        public struct ClaudeProfile: Codable, Hashable, Sendable {
+            /// Its size in bytes.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ClaudeProfile/bytes`.
+            public var bytes: Swift.Int64
+            /// Hex SHA-256 of the `.tar.gz`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ClaudeProfile/sha256`.
+            public var sha256: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ClaudeProfile/updated_at`.
+            public var updatedAt: Components.Schemas.Timestamp
+            /// Creates a new `ClaudeProfile`.
+            ///
+            /// - Parameters:
+            ///   - bytes: Its size in bytes.
+            ///   - sha256: Hex SHA-256 of the `.tar.gz`.
+            ///   - updatedAt:
+            public init(
+                bytes: Swift.Int64,
+                sha256: Swift.String,
+                updatedAt: Components.Schemas.Timestamp
+            ) {
+                self.bytes = bytes
+                self.sha256 = sha256
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case bytes
+                case sha256
+                case updatedAt = "updated_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ClaudeProfileData`.
+        public struct ClaudeProfileData: Codable, Hashable, Sendable {
+            /// The `.tar.gz`, standard base64.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ClaudeProfileData/data`.
+            public var data: Swift.String
+            /// Creates a new `ClaudeProfileData`.
+            ///
+            /// - Parameters:
+            ///   - data: The `.tar.gz`, standard base64.
+            public init(data: Swift.String) {
+                self.data = data
+            }
+            public enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ClearLockout`.
         public struct ClearLockout: Codable, Hashable, Sendable {
             /// The key, exactly as listed.
@@ -10268,6 +10318,23 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case sandbox
                 case token
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PutClaudeProfile`.
+        public struct PutClaudeProfile: Codable, Hashable, Sendable {
+            /// The profile, standard base64 of a `.tar.gz`: at most 8 MiB once decoded.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PutClaudeProfile/data`.
+            public var data: Swift.String
+            /// Creates a new `PutClaudeProfile`.
+            ///
+            /// - Parameters:
+            ///   - data: The profile, standard base64 of a `.tar.gz`: at most 8 MiB once decoded.
+            public init(data: Swift.String) {
+                self.data = data
+            }
+            public enum CodingKeys: String, CodingKey {
+                case data
             }
         }
         /// - Remark: Generated from `#/components/schemas/RaiseBudget`.
