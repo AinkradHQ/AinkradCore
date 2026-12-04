@@ -142,11 +142,11 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-core"
-version = "0.10.27"
+version = "0.10.28"
 
 [[package]]
 name = "ainkrad-core-server"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "age",
  "ainkrad-core",
@@ -194,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-ctl"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-ctl",
  "base64 0.22.1",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-embed"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-gitfixture"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "rcgen",
  "rustls",
@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-harness"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-sys",
  "getrandom 0.4.3",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-host"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-proto",
  "ainkrad-sys",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-proto"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-providers"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-providers",
  "axum",
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-ptyhost"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-proto",
  "ainkrad-sys",
@@ -306,7 +306,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-runner"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-gitfixture",
  "ainkrad-harness",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-sys"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-proto",
  "libc",
@@ -348,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-term"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "proptest",
  "vt100",

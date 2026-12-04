@@ -91,11 +91,11 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-core"
-version = "0.10.27"
+version = "0.10.28"
 
 [[package]]
 name = "ainkrad-core-server"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "age",
  "ainkrad-core",
@@ -105,6 +105,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "blake3",
+ "flate2",
  "futures-util",
  "getrandom 0.4.3",
  "http-body-util",
@@ -123,6 +124,7 @@ dependencies = [
  "serde_yaml",
  "sha2 0.10.9",
  "sqlx",
+ "tar",
  "tokio",
  "tokio-rustls",
  "toml",
@@ -150,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-proto"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -162,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-providers"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "reqwest 0.12.28",
  "serde_json",
@@ -171,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "ainkrad-sys"
-version = "0.10.27"
+version = "0.10.28"
 dependencies = [
  "ainkrad-proto",
  "libc",
