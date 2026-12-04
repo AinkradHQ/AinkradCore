@@ -164,6 +164,7 @@ pub const PLATFORM_AUDIT_ACTIONS: &[&str] = &[
     "chain.deleted",
     "chain.unbound",
     "chain.updated",
+    "claude_profile.updated",
     "code_mode.call",
     "connection.app_set",
     "connection.auth_failed",

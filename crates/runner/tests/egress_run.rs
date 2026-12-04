@@ -108,6 +108,7 @@ fn job() -> Job {
         fallbacks: vec![],
         limits: None,
         resume_session: None,
+        profile: None,
         prompt: None,
         repos: vec![],
     }
@@ -130,6 +131,7 @@ fn start_request() -> AgentStart {
         folder: None,
         home: None,
         home_lease: None,
+        profile: None,
     }
 }
 

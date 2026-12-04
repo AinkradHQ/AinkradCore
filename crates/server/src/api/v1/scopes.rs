@@ -119,6 +119,11 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
     ("DELETE", "/api/v1/jobs/{id}", "terminal"),
     // The built-in runner forwards its shims' requests (signed as itself; the handler refuses any
     // other runner).
+    // A person's Claude profile (API 116): their device writes it (`agent`, as it shapes sessions) and reads its
+    // hash; a runner downloads it only while it runs a session of that user.
+    ("PUT", "/api/v1/claude-profile", "agent"),
+    ("GET", "/api/v1/claude-profile", "read"),
+    ("GET", "/api/v1/runner/claude-profiles/{sha256}", "runner"),
     ("POST", "/api/v1/runner/jobs", "runner"),
     ("POST", "/api/v1/runner/jobs/report", "runner"),
     ("POST", "/api/v1/runner/jobs/{job}/signal", "runner"),
@@ -474,6 +479,8 @@ pub const UNLOCKED: &[(&str, &str)] = &[
     ("POST", "/api/v1/agent-sessions"),
     ("POST", "/api/v1/agent-sessions/{id}/messages"),
     ("POST", "/api/v1/agent-sessions/{id}/attachments"),
+    // A profile is prompt text every later Claude session of the person loads: as sensitive as a message.
+    ("PUT", "/api/v1/claude-profile"),
     ("POST", "/api/v1/agent-sessions/{id}/interrupt"),
     (
         "POST",

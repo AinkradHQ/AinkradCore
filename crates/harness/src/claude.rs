@@ -116,6 +116,13 @@ pub fn args(spec: &Spec, resume: Option<&str>) -> Vec<String> {
     {
         args[at + 1] = format!("mcp__citadel,mcp__{}", crate::connections::SERVER);
     }
+    // The profile sits in the config dir as the user scope (2026-12-03): without `user` Claude would not read it.
+    // The runner removed `settings.json` there, so no hook or plugin comes with it.
+    if spec.profile
+        && let Some(at) = args.iter().position(|a| a == "--setting-sources")
+    {
+        args[at + 1] = "user,local".to_owned();
+    }
     args.push(spec.model.clone());
     let mut flag = |name: &str, value: String| args.extend([name.to_owned(), value]);
     if let Some(level) = spec.effort.as_deref().filter(|e| effort_level(e)) {

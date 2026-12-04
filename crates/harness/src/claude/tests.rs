@@ -227,6 +227,7 @@ async fn the_prompt_goes_by_stdin_and_the_config_stays_isolated() {
         effort: None,
         backend: None,
         job_shims: None,
+        profile: false,
     };
     let prompt = "PROMPT-CANARY fix the flaky test";
     let mut claude = Claude::start(&spec).await.unwrap();
@@ -709,4 +710,21 @@ fn streams_text_and_thinking_deltas_before_their_whole_blocks() {
             },
         ]
     );
+}
+
+/// 2026-12-03: the user scope is loaded only when the runner laid a profile into the config dir.
+#[test]
+fn the_user_setting_source_is_loaded_only_with_a_profile() {
+    let sources = |profile: bool| {
+        let spec = Spec {
+            model: "m".to_owned(),
+            profile,
+            ..Spec::default()
+        };
+        let a = args(&spec, None);
+        let at = a.iter().position(|x| x == "--setting-sources").unwrap();
+        a[at + 1].clone()
+    };
+    assert_eq!(sources(false), "local");
+    assert_eq!(sources(true), "user,local");
 }

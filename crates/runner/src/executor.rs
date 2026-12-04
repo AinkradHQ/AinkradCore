@@ -47,6 +47,9 @@ pub struct Job {
     /// Every repo of an issue touching more than one (E15.16): a worktree each, under the
     /// issue's workspace; empty for one repo (`workspace`) or none.
     pub repos: Vec<Workspace>,
+    /// A cached Claude profile tree to lay into the session's own config dir before the harness
+    /// starts (API 116); `None`: no profile.
+    pub profile: Option<std::path::PathBuf>,
 }
 
 impl Job {

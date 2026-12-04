@@ -437,13 +437,18 @@
 ///    far of the block a session's harness is writing, never stored or replayed; the block's
 ///    `assistant_text`/`thinking` entry at `seq` or later replaces it. `x-event-kinds` lists it. An older
 ///    Core sends none; an older client skips the kind.
+/// 116: a person's Claude Code profile (2026-12-03). `PUT /claude-profile` (`putClaudeProfile`, body `{data}`: base64 of a
+///    `.tar.gz` of top-level `*.md`, `skills/`, `agents/`, `commands/`; 400 `bad_profile`, 413 `profile_too_large`) and
+///    `GET /claude-profile` (`getClaudeProfile` -> `{sha256, bytes, updated_at}`) for the person's device, and
+///    `GET /runner/claude-profiles/{sha256}` (`getRunnerClaudeProfile`) for the runner of one of their sessions. Audit
+///    action `claude_profile.updated`. `agent.start` gains `profile` (the hash) for a person's Claude session.
 /// 115: a session's repos (2026-12-01). `GET /agent-sessions/{id}/git` (`listAgentSessionRepos` ->
 ///    `AgentRepos {repos: [AgentRepoState {dir, branch?, upstream?, ahead?, behind?, changed, untracked,
 ///    unreadable}]}`): each git repo of the session's folder on its runner and where it stands. Asks the runner
 ///    (`agent.git`); 409 `unsupported_command` from a runner too old. An older Core 404s the route. Also
 ///    `branch_name` on `NewAgentSession`: with `project_id`, the session branch is named after it
 ///    (`ainkrad/<words>-<4 random>`); an older Core ignores it and names the branch at random.
-pub const API_MINOR: u32 = 115;
+pub const API_MINOR: u32 = 116;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

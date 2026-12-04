@@ -355,6 +355,12 @@ pub struct AgentStart {
     /// harness rotated back to the Core (`POST /runner/sessions/{id}/credential`). Never with `home`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub home_lease: Option<String>,
+    /// SHA-256 (hex) of the person's Claude Code profile (2026-12-03, API 116): set only for a person's own
+    /// Claude session whose user has one. The runner downloads the bundle by this hash (it never rides in the
+    /// frame), lays it into the session's config dir and loads it with `--setting-sources user,local`. A
+    /// profile it cannot get never fails the session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
 }
 
 /// The runner flag that makes it the Core host's built-in runner over the canonical workspace

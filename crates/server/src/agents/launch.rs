@@ -191,6 +191,7 @@ fn start_command(
         folder: None,
         home,
         home_lease,
+        profile: None,
     }))
 }
 
@@ -405,6 +406,10 @@ pub(super) async fn launch(app: &App, s: &Session, resume: bool) -> Result<(), R
     // E15-2: a session on the built-in runner works in the canonical workspace.
     if let Command::AgentStart(a) = &mut start {
         a.folder = crate::workspace::adopt::core_folder(&app.pool, &s.id, &s.runner).await?;
+        // A person's own Claude session gets their profile (API 116): the hash only, the runner downloads it.
+        if s.owner_module.is_none() && s.harness == "claude" {
+            a.profile = crate::store::claude_profiles::for_session(&app.pool, &s.id).await?;
+        }
     }
     match ask(app, &s.runner, start, wait, proof).await {
         Ok(ev) => {

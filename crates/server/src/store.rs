@@ -25,6 +25,7 @@ mod backup;
 pub mod bound;
 pub mod budgets;
 pub mod chains;
+pub mod claude_profiles;
 pub mod connections;
 pub mod costs;
 pub mod events;

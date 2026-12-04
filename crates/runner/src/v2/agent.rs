@@ -54,6 +54,7 @@ mod history;
 pub mod lent;
 mod partial;
 mod plan;
+pub mod profile;
 mod signals;
 mod sub;
 // Code Mode (`ainkrad_run`, the `ainkrad` CLI): the QuickJS engine, behind the `quickjs` feature.
@@ -406,6 +407,8 @@ pub struct AgentDriver {
     config: AgentConfig,
     harness: Arc<dyn Harness>,
     redeem: Option<Redeem>,
+    /// Where a person's Claude profiles are cached (`<state>/claude-profiles`) and how one is downloaded.
+    profiles: Option<(PathBuf, profile::Fetch)>,
     /// Where a Core-held plan's login lent for one session goes (`<config>/bound`), and how a
     /// rotated one goes back; without it a start with a `home_lease` fails.
     lend: Option<(PathBuf, lent::GiveBack)>,
@@ -458,6 +461,7 @@ impl AgentDriver {
             config,
             harness: Arc::new(executor),
             redeem: None,
+            profiles: None,
             lend: None,
             sandbox: Arc::new(Unconfined),
             sessions: Mutex::new(sessions),
@@ -475,6 +479,25 @@ impl AgentDriver {
     pub fn with_redeem(mut self, redeem: Redeem) -> Self {
         self.redeem = Some(redeem);
         self
+    }
+
+    /// Where a person's Claude profile is cached and how it is downloaded (`profile::http_fetch`); without
+    /// it a start naming a profile runs without it.
+    pub fn with_profiles(mut self, root: PathBuf, fetch: profile::Fetch) -> Self {
+        self.profiles = Some((root, fetch));
+        self
+    }
+
+    /// The cached tree of `req`'s profile, fetching it first. A profile that cannot be had is logged and the
+    /// session starts without it: it is a convenience, never a reason to fail.
+    async fn profile_tree(&self, req: &AgentStart) -> Option<PathBuf> {
+        let sha = req.profile.as_deref()?;
+        let got = match &self.profiles {
+            Some((root, fetch)) => profile::ensure(root, sha, fetch).await,
+            None => Err("this runner cannot download profiles".to_owned()),
+        };
+        got.map_err(|why| tracing::warn!(session = req.session, %why, "starting without the Claude profile"))
+            .ok()
     }
 
     /// Whether this driver can take a lent login (`CAP_LENT_HOME` is listed only then).
@@ -844,6 +867,10 @@ impl AgentDriver {
             resume_session: req.resume.clone(),
             prompt: req.prompt.clone(),
             repos: vec![],
+            profile: self
+                .profile_tree(&req)
+                .await
+                .filter(|_| req.harness == "claude"),
         };
         let workspace_prepared = req.workspace.is_some();
         let mut redactor = Redactor::new();

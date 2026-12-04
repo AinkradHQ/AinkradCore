@@ -188,6 +188,7 @@ pub(super) fn start(session: &str, harness: &str) -> AgentStart {
         folder: None,
         home: None,
         home_lease: None,
+        profile: None,
     }
 }
 

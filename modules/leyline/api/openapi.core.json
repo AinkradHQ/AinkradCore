@@ -1772,6 +1772,7 @@
           "chain.deleted",
           "chain.unbound",
           "chain.updated",
+          "claude_profile.updated",
           "code_mode.call",
           "connection.app_set",
           "connection.auth_failed",
@@ -2500,6 +2501,41 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ClaudeProfile": {
+        "properties": {
+          "bytes": {
+            "description": "Its size in bytes.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "description": "Hex SHA-256 of the `.tar.gz`.",
+            "type": "string"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": [
+          "sha256",
+          "bytes",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ClaudeProfileData": {
+        "properties": {
+          "data": {
+            "description": "The `.tar.gz`, standard base64.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
         "type": "object"
       },
       "ClearLockout": {
@@ -8797,6 +8833,18 @@
         ],
         "type": "object"
       },
+      "PutClaudeProfile": {
+        "properties": {
+          "data": {
+            "description": "The profile, standard base64 of a `.tar.gz`: at most 8 MiB once decoded.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "RaiseBudget": {
         "properties": {
           "period_key": {
@@ -12332,7 +12380,7 @@
       "name": ""
     },
     "title": "Ainkrad Core",
-    "version": "1.115.0"
+    "version": "1.116.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -16615,6 +16663,98 @@
         ],
         "x-ainkrad-scope": "admin",
         "x-ainkrad-sunset": "Wed, 19 May 2027 00:00:00 GMT"
+      }
+    },
+    "/api/v1/claude-profile": {
+      "get": {
+        "operationId": "getClaudeProfile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaudeProfile"
+                }
+              }
+            },
+            "description": "What is stored for the caller's user; 404 `not_found` when none is. Needs `read`"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "tags": [
+          "agents"
+        ],
+        "x-ainkrad-scope": "read"
+      },
+      "put": {
+        "operationId": "putClaudeProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutClaudeProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaudeProfile"
+                }
+              }
+            },
+            "description": "Kept as the caller's user's profile (audited as `claude_profile.updated`, its hash and size only); the same bytes again write nothing. 400 `bad_request` (not base64), `bad_profile` (not a gzip tarball of regular files and folders, or an entry outside top-level `*.md`, `skills/`, `agents/`, `commands/`, or a path that is absolute or has `..`); 413 `profile_too_large` (over 8 MiB decoded). Needs `agent`"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "tags": [
+          "agents"
+        ],
+        "x-ainkrad-scope": "agent"
       }
     },
     "/api/v1/connection-apps/{kind}": {
@@ -24102,6 +24242,59 @@
           "devices"
         ],
         "x-ainkrad-scope": "read"
+      }
+    },
+    "/api/v1/runner/claude-profiles/{sha256}": {
+      "get": {
+        "operationId": "getRunnerClaudeProfile",
+        "parameters": [
+          {
+            "description": "The profile's hex SHA-256",
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaudeProfileData"
+                }
+              }
+            },
+            "description": "A runner's download of a profile of a user it has a starting, running or interrupted session of. 404 for any other runner or hash. Needs `runner`"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "tags": [
+          "agents"
+        ],
+        "x-ainkrad-scope": "runner"
       }
     },
     "/api/v1/runner/jobs": {
