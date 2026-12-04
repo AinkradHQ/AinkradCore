@@ -9955,6 +9955,22 @@ public enum Operations {
                 }
             }
             public var path: Operations.CancelAgentSession.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/agent-sessions/{id}/cancel/POST/query`.
+            public struct Query: Sendable, Hashable {
+                /// Discard the session's unsaved work (changed or new files, commits no remote has). Without
+                /// it, a session that holds any is not stopped: 409 `unsaved_work`.
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/agent-sessions/{id}/cancel/POST/query/discard`.
+                public var discard: Swift.Bool?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - discard: Discard the session's unsaved work (changed or new files, commits no remote has). Without
+                public init(discard: Swift.Bool? = nil) {
+                    self.discard = discard
+                }
+            }
+            public var query: Operations.CancelAgentSession.Input.Query
             /// - Remark: Generated from `#/paths/api/v1/agent-sessions/{id}/cancel/POST/header`.
             public struct Headers: Sendable, Hashable {
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CancelAgentSession.AcceptableContentType>]
@@ -9971,12 +9987,15 @@ public enum Operations {
             ///
             /// - Parameters:
             ///   - path:
+            ///   - query:
             ///   - headers:
             public init(
                 path: Operations.CancelAgentSession.Input.Path,
+                query: Operations.CancelAgentSession.Input.Query = .init(),
                 headers: Operations.CancelAgentSession.Input.Headers = .init()
             ) {
                 self.path = path
+                self.query = query
                 self.headers = headers
             }
         }
@@ -10009,7 +10028,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Its tool call in flight finishes, then it ends (killed after the runner's grace; audited as `agent.cancelled`)
+            /// Its tool call in flight finishes, then it ends (killed after the runner's grace; audited as `agent.cancelled`). A clean end deletes its copies on the runner. 409 `unsaved_work` when its repos hold changed or new files or commits no remote has, unless `discard`
             ///
             /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/cancel/post(cancelAgentSession)/responses/200`.
             ///
@@ -11725,6 +11744,22 @@ public enum Operations {
                 }
             }
             public var path: Operations.KillAgentSession.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/agent-sessions/{id}/kill/POST/query`.
+            public struct Query: Sendable, Hashable {
+                /// Discard the session's unsaved work (changed or new files, commits no remote has). Without
+                /// it, a session that holds any is not stopped: 409 `unsaved_work`.
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/agent-sessions/{id}/kill/POST/query/discard`.
+                public var discard: Swift.Bool?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - discard: Discard the session's unsaved work (changed or new files, commits no remote has). Without
+                public init(discard: Swift.Bool? = nil) {
+                    self.discard = discard
+                }
+            }
+            public var query: Operations.KillAgentSession.Input.Query
             /// - Remark: Generated from `#/paths/api/v1/agent-sessions/{id}/kill/POST/header`.
             public struct Headers: Sendable, Hashable {
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.KillAgentSession.AcceptableContentType>]
@@ -11741,12 +11776,15 @@ public enum Operations {
             ///
             /// - Parameters:
             ///   - path:
+            ///   - query:
             ///   - headers:
             public init(
                 path: Operations.KillAgentSession.Input.Path,
+                query: Operations.KillAgentSession.Input.Query = .init(),
                 headers: Operations.KillAgentSession.Input.Headers = .init()
             ) {
                 self.path = path
+                self.query = query
                 self.headers = headers
             }
         }
@@ -11779,7 +11817,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Its harness is killed now and its delivered secrets removed (audited as `agent.killed`). A module's session: `admin` only, the break-glass stop when the module's own routes cannot
+            /// Its harness is killed now and its delivered secrets removed (audited as `agent.killed`). A module's session: `admin` only, the break-glass stop when the module's own routes cannot. 409 `unsaved_work` as for a cancel
             ///
             /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/kill/post(killAgentSession)/responses/200`.
             ///
@@ -12375,7 +12413,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Sets the session's permission mode (`policy`), Plan mode (`plan`), or both (audited as `agent.mode_changed` with the mode before and after). A session on its runner (`running`, `waiting`) takes it at once: its next tool calls are decided by it, Claude switches live, another harness at its next turn (resumed with the new flags), and its transcript gets a `mode_changed` entry. A session off its runner (`interrupted`, `lost`, `ended`) takes it at its next start. 400 for neither field or an unknown `policy`, 400 `plan_unsupported` for `plan` on a harness other than claude, 409 `mode_at_start` for a switch into `sandboxed` (it decides where a session runs), 409 `session_starting`, `unsupported_command` (a runner too old to switch), `runner_offline`, `module_owned`
+            /// Sets the session's permission mode (`policy`), Plan mode (`plan`), or both (audited as `agent.mode_changed` with the mode before and after). A session on its runner (`running`, `waiting`) takes it at once: its next tool calls are decided by it, Claude switches live, another harness at its next turn (resumed with the new flags), and its transcript gets a `mode_changed` entry. A session off its runner (`interrupted`, `lost`, `ended`) takes it at its next start. 400 for neither field or an unknown `policy`, 403 `admin_required` for a switch into `full_access` (it allows every tool call on the runner) from a device without `admin`, 400 `plan_unsupported` for `plan` on a harness other than claude, 409 `mode_at_start` for a switch into `sandboxed` (it decides where a session runs), 409 `session_starting`, `unsupported_command` (a runner too old to switch), `runner_offline`, `module_owned`
             ///
             /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/mode/post(setAgentSessionMode)/responses/200`.
             ///
@@ -12664,7 +12702,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// A `lost` or `interrupted` session is started again on its runner, continuing the harness's own session, with fresh leases (audited as `agent.resumed`). 409 `not_resumable` otherwise
+            /// A `lost` or `interrupted` session, or one that ended at its token cap or failed, is started again on its runner, continuing the harness's own session, with fresh leases (audited as `agent.resumed`). 409 `not_resumable` otherwise
             ///
             /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/resume/post(resumeAgentSession)/responses/200`.
             ///

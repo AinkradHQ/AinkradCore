@@ -1210,10 +1210,12 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/cancel/post(cancelAgentSession)`.
     public func cancelAgentSession(
         path: Operations.CancelAgentSession.Input.Path,
+        query: Operations.CancelAgentSession.Input.Query = .init(),
         headers: Operations.CancelAgentSession.Input.Headers = .init()
     ) async throws -> Operations.CancelAgentSession.Output {
         try await cancelAgentSession(Operations.CancelAgentSession.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }
@@ -1282,10 +1284,12 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//api/v1/agent-sessions/{id}/kill/post(killAgentSession)`.
     public func killAgentSession(
         path: Operations.KillAgentSession.Input.Path,
+        query: Operations.KillAgentSession.Input.Query = .init(),
         headers: Operations.KillAgentSession.Input.Headers = .init()
     ) async throws -> Operations.KillAgentSession.Output {
         try await killAgentSession(Operations.KillAgentSession.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }
