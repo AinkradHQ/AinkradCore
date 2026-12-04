@@ -593,6 +593,13 @@
             "sandboxed": false
           }
         },
+        "profile": {
+          "description": "SHA-256 (hex) of the person's Claude Code profile (2026-12-03, API 116): set only for a person's own\nClaude session whose user has one. The runner downloads the bundle by this hash (it never rides in the\nframe), lays it into the session's config dir and loads it with `--setting-sources user,local`. A\nprofile it cannot get never fails the session.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "prompt": {
           "type": [
             "string",

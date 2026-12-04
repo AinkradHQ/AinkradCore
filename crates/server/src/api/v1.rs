@@ -34,6 +34,7 @@ mod ai_order;
 mod audit;
 mod budgets;
 mod chains;
+mod claude_profile;
 mod connections;
 mod corehealth;
 mod coreprefs;
@@ -296,6 +297,16 @@ pub fn router(app: App) -> Router {
         .route(
             "/api/v1/core/prefs",
             get(coreprefs::get).put(coreprefs::put),
+        )
+        .route(
+            "/api/v1/claude-profile",
+            put(claude_profile::put)
+                .layer(DefaultBodyLimit::max(claude_profile::UPLOAD_BODY))
+                .get(claude_profile::get),
+        )
+        .route(
+            "/api/v1/runner/claude-profiles/{sha256}",
+            get(claude_profile::runner),
         )
         .route("/api/v1/core/storage", get(coreprefs::storage))
         .route("/api/v1/core/update/check", post(coreprefs::check_update))

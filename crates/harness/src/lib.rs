@@ -115,6 +115,10 @@ pub struct Spec {
     /// The heavy-job shims for this session (E15-3 §5.1): mounted read-only and put first on
     /// `PATH`, with the job socket bound in and named by `AINKRAD_JOB_SOCK`. `None`: no shims.
     pub job_shims: Option<JobShims>,
+    /// The person's Claude profile was laid into `config_dir` (API 116): Claude also loads its user
+    /// sources (CLAUDE.md, skills, agents, commands) from there, `--setting-sources user,local`. Only
+    /// Claude reads it.
+    pub profile: bool,
 }
 
 /// The sandbox slot for the heavy-job shims (E15-3): what the runner binds into a session.

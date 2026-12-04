@@ -285,6 +285,28 @@ impl HarnessExecutor {
             Err(why) => return failed(why, "account"),
         };
         let config_dir = bound.as_ref().map_or(config_dir, |b| b.dir().to_path_buf());
+        // A person's Claude profile (API 116) goes only into a dir this session owns: its own
+        // `sessions/<id>` or its bound copy, never an account's shared home. A failure starts without it.
+        let own = bound.is_some() || config_dir.starts_with(self.config_root.join("sessions"));
+        let profile_laid = match &job.profile {
+            Some(tree) if job.harness == "claude" && own => {
+                match super::profile_dir::lay(tree, &config_dir) {
+                    Ok(()) => true,
+                    Err(e) => {
+                        tracing::warn!(run = job.run, error = %e, "starting without the Claude profile");
+                        false
+                    }
+                }
+            }
+            Some(_) => {
+                tracing::warn!(
+                    run = job.run,
+                    "the Claude profile is not laid into a shared config dir"
+                );
+                false
+            }
+            None => false,
+        };
         let mut env_allow = self.env_allow.clone();
         // The runner's `--env` first. A variable set more than once takes its LAST value (the
         // sandbox builder and `Command::envs` both read it that way), so everything the runner
@@ -468,6 +490,7 @@ impl HarnessExecutor {
             mcp_config: files.mcp_config.clone(),
             backend: self.backend.clone(),
             job_shims,
+            profile: profile_laid,
         };
         let reports = reports.clone();
         let _bridge = bridge; // held until the run ends

@@ -59,6 +59,7 @@ impl<E: Executor> Daemon<E> {
                     fallbacks,
                     limits: limits.map(|l| *l),
                     resume_session: resume_session.map(|s| *s),
+                    profile: None,
                     prompt: prompt.map(|p| *p),
                 };
                 let (token_tx, token_rx) = oneshot::channel();

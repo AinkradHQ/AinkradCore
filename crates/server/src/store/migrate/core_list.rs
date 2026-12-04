@@ -431,6 +431,12 @@ pub static CORE_MIGRATIONS: &[Migration] = &[
         up: include_str!("../../../migrations/0071_project_kinds.up.sql"),
         down: include_str!("../../../migrations/0071_project_kinds.down.sql"),
     },
+    Migration {
+        version: 72,
+        name: "claude_profiles",
+        up: include_str!("../../../migrations/0072_claude_profiles.up.sql"),
+        down: include_str!("../../../migrations/0072_claude_profiles.down.sql"),
+    },
 ];
 
 #[cfg(test)]

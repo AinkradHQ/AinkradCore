@@ -32,11 +32,11 @@ use crate::module::Module;
 use crate::store::kinds::{PLATFORM_AUDIT_ACTIONS, PLATFORM_EVENT_KINDS};
 
 use super::{
-    accounts, activity, agents, ai_order, audit, budgets, chains, connections, corehealth,
-    coreprefs, costs, devices, events, handshake, hardware, jobs, lockouts, me, pair, pairing,
-    passkey, projects, projects_github, runner_control, runners, secret_export, secret_groups,
-    secrets, session, settings, stepup, system, system_backup, terminals, ticket, types,
-    websession,
+    accounts, activity, agents, ai_order, audit, budgets, chains, claude_profile, connections,
+    corehealth, coreprefs, costs, devices, events, handshake, hardware, jobs, lockouts, me, pair,
+    pairing, passkey, projects, projects_github, runner_control, runners, secret_export,
+    secret_groups, secrets, session, settings, stepup, system, system_backup, terminals, ticket,
+    types, websession,
 };
 
 #[derive(OpenApi)]
@@ -271,6 +271,9 @@ use super::{
         agents::transcript,
         agents::message,
         agents::attach::add,
+        claude_profile::put,
+        claude_profile::get,
+        claude_profile::runner,
         agents::approvals,
         agents::decide,
         agents::interrupt,

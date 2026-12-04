@@ -168,7 +168,8 @@ async fn a_fresh_database_records_the_baseline_and_a_second_run_is_a_no_op() {
             (68, "project_color"),
             (69, "project_kind"),
             (70, "project_env_vars"),
-            (71, "project_kinds")
+            (71, "project_kinds"),
+            (72, "claude_profiles")
         ]
     );
     let sum: Vec<u8> =

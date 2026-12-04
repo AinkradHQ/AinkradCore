@@ -402,6 +402,9 @@ pub(crate) async fn client_gate(State(app): State<App>, req: Request, next: Next
                 n
             } else if path.starts_with("/api/v1/secrets") {
                 SECRET_BODY
+            } else if parts.method == axum::http::Method::PUT && path == "/api/v1/claude-profile" {
+                // An 8 MiB profile in base64 (API 116).
+                super::claude_profile::UPLOAD_BODY
             } else if path.starts_with("/api/v1/agent-sessions/") && path.ends_with("/attachments")
             {
                 // A 10 MiB attachment in base64 (E4).

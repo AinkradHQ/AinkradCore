@@ -611,6 +611,7 @@ mod cli;
 mod files;
 mod inbox;
 mod policy;
+pub(crate) mod profile_dir;
 mod routes;
 mod tools;
 mod turn;

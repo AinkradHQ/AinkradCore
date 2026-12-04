@@ -48,6 +48,7 @@ mod chains;
 mod chains_api;
 mod chains_guard;
 mod chains_session;
+mod claude_profile;
 mod code_mode;
 mod code_mode_writes;
 mod connections_account;

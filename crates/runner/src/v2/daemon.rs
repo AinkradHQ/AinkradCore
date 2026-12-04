@@ -262,6 +262,15 @@ pub async fn from_state(
                     Arc::clone(&key),
                     Arc::clone(&enrolment),
                 ))
+                // A person's Claude profile, downloaded by hash (API 116, 2026-12-03).
+                .with_profiles(
+                    state.0.join("claude-profiles"),
+                    super::agent::profile::http_fetch(
+                        Arc::clone(&c),
+                        Arc::clone(&key),
+                        Arc::clone(&enrolment),
+                    ),
+                )
                 // A Core-held plan's login lent per session (2026-11-23), beside the bound homes.
                 .with_lending(
                     state

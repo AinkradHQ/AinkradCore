@@ -61,6 +61,7 @@ impl AgentDriver {
             folder: None,
             home: None,
             home_lease: None,
+            profile: None,
         };
         match self.start(start) {
             Ok(_) => {}
