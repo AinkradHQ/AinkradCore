@@ -241,6 +241,12 @@ pub trait Executor: Send + Sync + 'static {
         let _ = (name, prefix, keep);
     }
 
+    /// Deletes everything an ended session left (2026-12-03): its workspaces, saved ones too, and
+    /// whatever else the executor keeps for it.
+    fn forget_agent_session(&self, session: &str) {
+        self.discard_agent_workspaces(session, false, &[]);
+    }
+
     /// The session's folder in the canonical workspace (`AgentStart::folder`, already checked by
     /// the driver), or `None` to clear it. Its harness then works there for its whole life.
     fn set_session_folder(&self, session: &str, folder: Option<PathBuf>) {

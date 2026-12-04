@@ -163,6 +163,7 @@ async fn one_process_serves_three_messages_and_waits_between_them() {
         session: SESSION.to_owned(),
         kill: false,
         turn: false,
+        discard: false,
     })
     .unwrap();
     let ev = until(&d, "the end", |e| e.state == AgentState::Ended).await;
@@ -199,6 +200,7 @@ async fn stopping_a_turn_leaves_the_session_waiting() {
         session: SESSION.to_owned(),
         kill: false,
         turn: true,
+        discard: false,
     };
     d.stop(turn.clone()).unwrap();
     let ev = until(&d, "the stopped answer", waiting(1)).await;
@@ -251,6 +253,7 @@ async fn an_approval_is_answered_mid_turn_and_a_stopped_turn_denies_it() {
         session: SESSION.to_owned(),
         kill: false,
         turn: true,
+        discard: false,
     })
     .unwrap();
     let ev = until(&d, "the stopped turn", waiting(2)).await;

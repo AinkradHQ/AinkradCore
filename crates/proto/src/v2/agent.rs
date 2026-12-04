@@ -467,6 +467,10 @@ pub struct AgentStop {
     /// Nothing happens when no answer runs. Overrides `kill`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub turn: bool,
+    /// The person chose to discard the session's unsaved work (2026-12-03): its copies are deleted
+    /// at the end even when they hold changes or commits no remote has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub discard: bool,
 }
 
 /// A running session's new permission policy: its mode and `plan`. Its next tool calls are decided

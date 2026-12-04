@@ -179,6 +179,7 @@ async fn a_session_with_no_first_message_waits_and_one_run_answers_every_message
         session: s.id.clone(),
         kill: false,
         turn: false,
+        discard: false,
     });
     let proof = Some(ainkrad_core_server::hub::Elevated::for_tests());
     service::ask(&core.app, &r.id, stop, Duration::from_secs(5), proof)

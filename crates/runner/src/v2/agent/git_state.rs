@@ -75,6 +75,16 @@ fn repos_of(root: &Path) -> Vec<(String, PathBuf)> {
     found
 }
 
+/// The repos of `root` that hold work only this copy has ([`RepoState::unsaved`]), by `dir`.
+pub(super) fn unsaved_in(root: &Path) -> Vec<String> {
+    repos_of(root)
+        .into_iter()
+        .map(|(dir, work)| read(dir, &work))
+        .filter(RepoState::unsaved)
+        .map(|r| r.dir)
+        .collect()
+}
+
 fn read(dir: String, work: &Path) -> RepoState {
     match ainkrad_sys::git::status(work) {
         Some(s) => RepoState {
@@ -85,6 +95,7 @@ fn read(dir: String, work: &Path) -> RepoState {
             behind: s.behind,
             changed: s.changed,
             untracked: s.untracked,
+            unpushed: ainkrad_sys::git::unpushed(work),
             unreadable: false,
         },
         None => RepoState {
@@ -144,6 +155,37 @@ mod tests {
         let one = repos_of(&root.join("web"));
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].0, "");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    /// Unsaved (2026-12-03): a new file, or a commit no remote-tracking ref holds; a repo whose
+    /// commits are all on a remote is saved.
+    #[test]
+    fn work_only_this_copy_has_is_unsaved() {
+        let root = std::env::temp_dir().join(format!("ainkrad-unsaved-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        repo(&root.join("up"));
+        git(&root, &["clone", "-q", "up", "web"]);
+        git(&root, &["clone", "-q", "up", "api"]);
+        assert!(
+            unsaved_in(&root).iter().all(|d| d == "up"),
+            "clones are saved"
+        );
+        let web = root.join("web");
+        fs::write(web.join("b.txt"), "new\n").unwrap();
+        assert!(unsaved_in(&root).contains(&"web".to_owned()), "a new file");
+        git(&web, &["checkout", "-qb", "ainkrad/s1"]);
+        git(&web, &["add", "."]);
+        git(&web, &["commit", "-qm", "b"]);
+        let r = read("web".into(), &web);
+        assert_eq!(
+            (r.untracked, r.upstream.as_deref(), r.unpushed),
+            (0, None, Some(1))
+        );
+        assert!(r.unsaved(), "a commit on a branch no remote has");
+        git(&web, &["push", "-q", "origin", "ainkrad/s1"]);
+        assert!(!read("web".into(), &web).unsaved(), "pushed");
+        assert!(!unsaved_in(&root).contains(&"api".to_owned()));
         let _ = fs::remove_dir_all(root);
     }
 }

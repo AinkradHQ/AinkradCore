@@ -39,6 +39,31 @@ pub fn status(work: &Path) -> Option<Status> {
         .then(|| parse_status(&String::from_utf8_lossy(&out.stdout)))
 }
 
+/// Commits reachable from `HEAD` and from no remote-tracking ref (2026-12-03): work that exists
+/// only in this copy, upstream or not (a session's branch has none until it is pushed). `None`
+/// when the repo is not safe to read or git fails; `Some(0)` on an empty repo.
+pub fn unpushed(work: &Path) -> Option<u32> {
+    let git = work.join(".git");
+    if !std::fs::symlink_metadata(&git).is_ok_and(|m| m.is_dir()) || !repo_clean(&git) {
+        return None;
+    }
+    let head = sealed(work)
+        .args(["rev-parse", "--verify", "-q", "HEAD"])
+        .output()
+        .ok()?;
+    if !head.status.success() {
+        return Some(0);
+    }
+    let out = sealed(work)
+        .args(["rev-list", "--count", "HEAD", "--not", "--remotes"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+}
+
 /// Moves the repo at `work` onto the session's `branch` once it has work (2026-12-01, lazy worktrees):
 /// a project session's repos start on their base branch, and the first change (a file changed or new,
 /// or a commit) names the session's branch here. Only refs are written, with plumbing (`update-ref`,

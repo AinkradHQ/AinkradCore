@@ -817,6 +817,7 @@ fn v2_agent_frames_are_pinned() {
             session: "as_a".to_owned(),
             kill: true,
             turn: false,
+            discard: false,
         })),
     );
     let upstream = Upstream {

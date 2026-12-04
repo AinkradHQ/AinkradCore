@@ -548,6 +548,20 @@ impl Executor for HarnessExecutor {
         self.workspaces.discard_sessions(name, prefix, keep);
     }
 
+    fn forget_agent_session(&self, session: &str) {
+        if !ainkrad_proto::v2::valid_session_id(session) {
+            return;
+        }
+        self.discard_agent_workspaces(session, false, &[]);
+        // Its folder in the canonical workspace, the copy the Core reads: nothing unsaved is in it
+        // (the driver checked, or the person discarded it).
+        if let Some(folder) = self.session_folder(session) {
+            let _ = std::fs::remove_dir_all(&folder);
+            self.set_session_folder(session, None);
+        }
+        let _ = std::fs::remove_dir_all(self.config_root.join("sessions").join(session));
+    }
+
     fn work_dir(&self, job: &Job) -> Option<PathBuf> {
         Some(self.cwd(job))
     }

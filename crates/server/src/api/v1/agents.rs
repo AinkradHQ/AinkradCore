@@ -764,6 +764,7 @@ pub async fn interrupt(
         session: s.id.clone(),
         kill: false,
         turn: true,
+        discard: false,
     });
     tell(&app, &s, stop, &me).await?;
     let action = "agent.interrupted";
@@ -1089,13 +1090,29 @@ pub async fn decide(
     shown(&app, &me, &id).await
 }
 
-async fn stop(app: App, me: Caller, id: String, kill: bool) -> ApiResult<AgentSession> {
+/// `?discard=true` on a stop: end it even with unsaved work, which is deleted with its copies.
+#[derive(Debug, Default, serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct StopQuery {
+    /// Discard the session's unsaved work (changed or new files, commits no remote has). Without
+    /// it, a session that holds any is not stopped: 409 `unsaved_work`.
+    pub discard: Option<bool>,
+}
+
+async fn stop(
+    app: App,
+    me: Caller,
+    id: String,
+    kill: bool,
+    discard: bool,
+) -> ApiResult<AgentSession> {
     let mut s = one(&app, &me, &id).await?;
     let command = |s: &Session| {
         Command::AgentStop(AgentStop {
             session: s.id.clone(),
             kill,
             turn: false,
+            discard,
         })
     };
     if s.owner_module.is_some() && kill {
@@ -1112,6 +1129,22 @@ async fn stop(app: App, me: Caller, id: String, kill: bool) -> ApiResult<AgentSe
     } else {
         not_a_modules(&s)?;
         owns_secrets(&s, &me)?;
+        // 2026-12-03: a session never ends holding work only its copy has, unless the person
+        // discards it. One whose repos cannot be read is stopped (its runner keeps the copies).
+        if !discard
+            && s.live()
+            && let Some(repos) = agents::ending::unsaved(&app, &s).await
+            && !repos.is_empty()
+        {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "unsaved_work",
+                format!(
+                    "the session has unsaved work in {}: continue it, or stop with discard",
+                    repos.join(", ")
+                ),
+            ));
+        }
         // A person's stop ends the run, and the one to stop is its newest attempt (a failover may have
         // replaced the one the person knows): found without writing, checked, and only then is the
         // whole run settled so no attempt of it moves on.
@@ -1166,29 +1199,34 @@ async fn stop(app: App, me: Caller, id: String, kill: bool) -> ApiResult<AgentSe
 
 #[utoipa::path(post, path = "/api/v1/agent-sessions/{id}/cancel",
     operation_id = "cancelAgentSession", tag = "agents",
-    params(("id" = String, Path, description = "The session's id, `as_…`")),
+    params(("id" = String, Path, description = "The session's id, `as_…`"), StopQuery),
     responses((status = 200, description = "Its tool call in flight finishes, then it ends \
-        (killed after the runner's grace; audited as `agent.cancelled`)", body = AgentSession)))]
+        (killed after the runner's grace; audited as `agent.cancelled`). A clean end deletes its \
+        copies on the runner. 409 `unsaved_work` when its repos hold changed or new files or \
+        commits no remote has, unless `discard`", body = AgentSession)))]
 pub async fn cancel(
     State(app): State<App>,
     Extension(me): Extension<Caller>,
     Path(id): Path<String>,
+    Query(q): Query<StopQuery>,
 ) -> ApiResult<AgentSession> {
-    stop(app, me, id, false).await
+    stop(app, me, id, false, q.discard.unwrap_or(false)).await
 }
 
 #[utoipa::path(post, path = "/api/v1/agent-sessions/{id}/kill",
     operation_id = "killAgentSession", tag = "agents",
-    params(("id" = String, Path, description = "The session's id, `as_…`")),
+    params(("id" = String, Path, description = "The session's id, `as_…`"), StopQuery),
     responses((status = 200, description = "Its harness is killed now and its delivered secrets \
         removed (audited as `agent.killed`). A module's session: `admin` only, the break-glass \
-        stop when the module's own routes cannot", body = AgentSession)))]
+        stop when the module's own routes cannot. 409 `unsaved_work` as for a cancel",
+        body = AgentSession)))]
 pub async fn kill(
     State(app): State<App>,
     Extension(me): Extension<Caller>,
     Path(id): Path<String>,
+    Query(q): Query<StopQuery>,
 ) -> ApiResult<AgentSession> {
-    stop(app, me, id, true).await
+    stop(app, me, id, true, q.discard.unwrap_or(false)).await
 }
 
 #[utoipa::path(post, path = "/api/v1/agent-sessions/{id}/resume",

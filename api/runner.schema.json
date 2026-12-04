@@ -668,6 +668,10 @@
     },
     "AgentStop": {
       "properties": {
+        "discard": {
+          "description": "The person chose to discard the session's unsaved work (2026-12-03): its copies are deleted\nat the end even when they hold changes or commits no remote has.",
+          "type": "boolean"
+        },
         "kill": {
           "default": false,
           "description": "Kill the harness now; otherwise let its tool call in flight finish, then end it.",
@@ -5908,6 +5912,15 @@
         "dir": {
           "description": "Relative to the folder; empty when the folder itself is the repo.",
           "type": "string"
+        },
+        "unpushed": {
+          "description": "Commits in no remote-tracking ref: work only this copy holds (2026-12-03). Absent from an\nolder runner.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "unreadable": {
           "default": false,

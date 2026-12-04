@@ -3,6 +3,41 @@
 
 use super::*;
 
+/// The repos of `s` that hold work only its copy has (2026-12-03: "the session should not end while
+/// it holds an uncommitted or unfinished work"): changed or new files, commits no remote has, or a
+/// repo the runner would not read. `None` when it cannot be told (no folder, a runner too old,
+/// offline or slow): the caller decides what that means.
+pub(crate) async fn unsaved(app: &App, s: &Session) -> Option<Vec<String>> {
+    use ainkrad_proto::v2::{AgentGit, Body, OP_AGENT_GIT, Reply};
+    if s.folder.is_none() || !offers(app, &s.runner, OP_AGENT_GIT) {
+        return None;
+    }
+    let cmd = Command::AgentGit(AgentGit {
+        session: s.id.clone(),
+    });
+    let sent = app.hub.dispatch_agent_read(&s.runner, cmd).ok()?;
+    let answer = tokio::time::timeout(app.agents.config.answer, sent.outcome())
+        .await
+        .ok()?
+        .ok()?;
+    let Body::Result(Reply::AgentGit(got)) = answer else {
+        return None;
+    };
+    Some(
+        got.repos
+            .into_iter()
+            .filter(|r| r.unsaved())
+            .map(|r| {
+                if r.dir.is_empty() {
+                    ".".to_owned()
+                } else {
+                    r.dir
+                }
+            })
+            .collect(),
+    )
+}
+
 /// What the supervisor does about a session whose creator may be revoked.
 pub(super) enum Revoked {
     /// The creator is fine, or the session is not a client's: nothing to do.
@@ -26,6 +61,7 @@ pub(super) async fn stop_for_end(app: &App, s: &Session) -> Result<Option<u64>, 
         session: s.id.clone(),
         kill: true,
         turn: false,
+        discard: false,
     });
     match ask(app, &s.runner, stop, app.agents.config.answer, Some(proof)).await {
         Ok(ev) => match store::apply(&app.pool, &s.id, &ev, &app.clock.now()).await {

@@ -40,6 +40,25 @@ async fn idle_end(app: &App, s: &Session) -> Result<bool, Refusal> {
     if app.clock.unix() - since < secs {
         return Ok(false);
     }
+    // A session never ends idle while its copies hold unsaved work (2026-12-03): it waits on, and
+    // is asked again later (at most every 5 minutes: each ask reads every repo on the runner). One
+    // that cannot be read waits too.
+    if s.folder.is_some() {
+        static ASKED: std::sync::Mutex<Option<HashMap<String, i64>>> = std::sync::Mutex::new(None);
+        let now = app.clock.unix();
+        {
+            let mut asked = ASKED.lock().unwrap();
+            let asked = asked.get_or_insert_with(HashMap::new);
+            asked.retain(|_, t| now - *t < 300);
+            if asked.contains_key(&s.id) {
+                return Ok(false);
+            }
+            asked.insert(s.id.clone(), now);
+        }
+        if ending::unsaved(app, s).await.is_none_or(|u| !u.is_empty()) {
+            return Ok(false);
+        }
+    }
     let Ok(held) = ending::stop_for_end(app, s).await else {
         return Ok(false); // the runner did not answer: tried again at the next pass
     };

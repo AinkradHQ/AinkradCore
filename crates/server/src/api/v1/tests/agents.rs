@@ -375,6 +375,7 @@ async fn a_module_drives_only_its_own_live_sessions() {
             session: s.id.clone(),
             kill: true,
             turn: false,
+            discard: false,
         })
     };
     let why = |r: Result<(), Refusal>| match r {
